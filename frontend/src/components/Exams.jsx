@@ -369,7 +369,7 @@ function Exams({ user, language = 'English', locale = 'en-GB' }) {
   }
 
   return (
-    <div className="page">
+    <div className="page academic-page exams-page">
       <div className="page-header">
         <div>
           <h1>{copy.pageTitle}</h1>
@@ -417,21 +417,18 @@ function Exams({ user, language = 'English', locale = 'en-GB' }) {
           />
         </div>
         <div className="management-filters">
-          {groups.map((group) => (
-            <button
-              key={group}
-              type="button"
-              className={`management-filter-chip ${groupFilter === group ? 'active' : ''}`}
-              onClick={() => setGroupFilter(group)}
-            >
-              {group === 'all' ? copy.allGroups : group}
-            </button>
-          ))}
+          <label className="academic-group-filter">
+            <span>{copy.form.group}</span>
+            <select value={groupFilter} onChange={event => setGroupFilter(event.target.value)}>
+              {groups.map(group => <option key={group} value={group}>{group === 'all' ? copy.allGroups : group}</option>)}
+            </select>
+          </label>
           {canManage && (
             <>
               <button
                 type="button"
                 className={`management-filter-chip ${ownershipFilter === 'all' ? 'active' : ''}`}
+                aria-pressed={ownershipFilter === 'all'}
                 onClick={() => setOwnershipFilter('all')}
               >
                 {copy.allExams}
@@ -439,6 +436,7 @@ function Exams({ user, language = 'English', locale = 'en-GB' }) {
               <button
                 type="button"
                 className={`management-filter-chip ${ownershipFilter === 'mine' ? 'active' : ''}`}
+                aria-pressed={ownershipFilter === 'mine'}
                 onClick={() => setOwnershipFilter('mine')}
               >
                 {copy.myExams}
@@ -576,9 +574,14 @@ function Exams({ user, language = 'English', locale = 'en-GB' }) {
               <div><strong>{copy.meta.time}:</strong> {exam.exam_time || copy.notSet}</div>
               <div><strong>{copy.meta.room}:</strong> {exam.room || copy.notSet}</div>
               <div><strong>{copy.meta.teacher}:</strong> {exam.teacher_name || copy.notSet}</div>
-              <div><strong>{copy.meta.semester}:</strong> {exam.semester || copy.notSet}</div>
-              <div><strong>{copy.meta.students}:</strong> {exam.students?.length ? exam.students.join(', ') : copy.notSet}</div>
             </div>
+            <details className="academic-details">
+              <summary>{language === 'Kyrgyz' ? 'Толук маалымат' : 'More details'}</summary>
+              <div className="exam-meta-grid">
+                <div><strong>{copy.meta.semester}:</strong> {exam.semester || copy.notSet}</div>
+                <div><strong>{copy.meta.students}:</strong> {exam.students?.length ? exam.students.join(', ') : copy.notSet}</div>
+              </div>
+            </details>
           </div>
         ))}
 

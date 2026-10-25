@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import EmptyState from './EmptyState';
 import StatusBanner from './StatusBanner';
+import StudentHome from './StudentHome';
 import { canManageAcademicRecords, getRoleLabel, hasAdminAccess, isStudentAccount } from '../roles';
 
 function getDashboardCopy(language = 'English') {
@@ -324,7 +325,11 @@ function downloadCsvFile(filename, headers, rows) {
   URL.revokeObjectURL(url);
 }
 
-function Dashboard({ user, onNavigate, locale = 'en-GB', language = 'English' }) {
+function Dashboard(props) {
+  return isStudentAccount(props.user) ? <StudentHome key={props.user.id} {...props} /> : <StaffDashboard {...props} />;
+}
+
+function StaffDashboard({ user, onNavigate, locale = 'en-GB', language = 'English' }) {
   const copy = getDashboardCopy(language);
   const [riskFlags, setRiskFlags] = useState(null);
   const [loadingRiskFlags, setLoadingRiskFlags] = useState(true);

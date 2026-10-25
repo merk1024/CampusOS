@@ -458,7 +458,7 @@ function Assignments({ user, language = 'English', locale = 'en-GB' }) {
   }
 
   return (
-    <div className="page">
+    <div className="page academic-page assignments-page">
       <div className="page-header">
         <div>
           <h1>{copy.pageTitle}</h1>
@@ -507,6 +507,7 @@ function Assignments({ user, language = 'English', locale = 'en-GB' }) {
               key={filter.key}
               type="button"
               className={`management-filter-chip ${filterKey === filter.key ? 'active' : ''}`}
+              aria-pressed={filterKey === filter.key}
               onClick={() => setFilterKey(filter.key)}
             >
               {filter.label}
@@ -548,7 +549,6 @@ function Assignments({ user, language = 'English', locale = 'en-GB' }) {
                 <div className="assignment-header">
                   <div className="assignment-heading">
                     <h3>{assignment.title}</h3>
-                    <p>{assignment.description || copy.noDescription}</p>
                   </div>
                   <span
                     className={`assignment-status assignment-status-${status.key}`}
@@ -557,6 +557,11 @@ function Assignments({ user, language = 'English', locale = 'en-GB' }) {
                     {status.label}
                   </span>
                 </div>
+
+                <details className="academic-details">
+                  <summary>{language === 'Kyrgyz' ? 'Нускама' : 'Instructions'}</summary>
+                  <p>{assignment.description || copy.noDescription}</p>
+                </details>
 
                 <div className="assignment-meta">
                   <div className="meta-item">

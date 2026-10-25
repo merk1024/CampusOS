@@ -1088,7 +1088,7 @@ function Schedule({ language = 'English' }) {
   }
 
   return (
-    <div className="page">
+    <div className="page academic-page timetable-page">
       <div className="page-header">
         <div>
           <h1>{copy.pageTitle}</h1>
@@ -1103,6 +1103,8 @@ function Schedule({ language = 'English' }) {
         {canEdit && <div className="page-actions"><p className="edit-hint">{copy.adminHint}</p></div>}
       </div>
 
+      {canEdit && <details className="academic-details schedule-overview">
+        <summary>{language === 'Kyrgyz' ? 'Жадыбалдын кыскача маалыматы' : 'Schedule overview'}</summary>
       <div className="schedule-admin-bar">
         <div className="schedule-admin-card"><span className="management-summary-label">{copy.lessonsLoaded}</span><strong>{totalEntries}</strong></div>
         <div className="schedule-admin-card"><span className="management-summary-label">{copy.visibleInView}</span><strong>{visibleEntryCount}</strong></div>
@@ -1117,8 +1119,11 @@ function Schedule({ language = 'English' }) {
           {canEdit && <span className="schedule-legend-item"><span className="schedule-dot editable"></span> {copy.clickToManage}</span>}
         </div>
       </div>
+      </details>}
 
       {canEdit && (
+        <details className="academic-details schedule-bulk-tools">
+          <summary>{language === 'Kyrgyz' ? 'Топтук аракеттер' : 'Bulk actions'}</summary>
         <div className="schedule-batch-toolbar">
           <div className="schedule-batch-copy">
             <strong>{language === 'Kyrgyz' ? 'Топтук иш агымы' : 'Batch workflow'}</strong>
@@ -1176,6 +1181,7 @@ function Schedule({ language = 'English' }) {
             </button>
           </div>
         </div>
+        </details>
       )}
 
       <StatusBanner

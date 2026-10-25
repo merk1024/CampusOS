@@ -32,11 +32,12 @@ import {
 import useClientErrorReporting from './appShell/useClientErrorReporting';
 import useMessageNotifications from './appShell/useMessageNotifications';
 import useMobileSidebarLock from './appShell/useMobileSidebarLock';
+import usePageNavigation from './appShell/usePageNavigation';
 
 export default function App() {
   const [appSettings, setAppSettings] = useState(() => resolveAppSettings(readAppSettings()));
   const [user, setUser] = useState(null);
-  const [activePage, setActivePage] = useState(() => getRequestedPage() || getDefaultPage());
+  const { activePage, setActivePage, locationKey } = usePageNavigation(appSettings.defaultPage || getDefaultPage());
   const [lastWorkspacePage, setLastWorkspacePage] = useState(() => getRequestedPage() || getDefaultPage());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -57,6 +58,23 @@ export default function App() {
 
   useMobileSidebarLock(sidebarOpen);
   useClientErrorReporting(user);
+
+  useEffect(() => {
+    if (!user) return;
+    setActivePage(resolvedActivePage, { replace: true });
+    document.title = `${shellCopy.nav[resolvedActivePage] || shellCopy.footer[resolvedActivePage] || shellCopy.header.settings} | CampusOS`;
+  }, [user, resolvedActivePage, locationKey, setActivePage, shellCopy]);
+
+  useEffect(() => {
+    if (!user) return;
+    window.scrollTo(0, 0);
+  }, [resolvedActivePage, user]);
+
+  useEffect(() => {
+    const closeNavigation = () => setSidebarOpen(false);
+    window.addEventListener('popstate', closeNavigation);
+    return () => window.removeEventListener('popstate', closeNavigation);
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -80,7 +98,7 @@ export default function App() {
     return () => {
       window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, handleAuthSessionExpired);
     };
-  }, [appSettings.defaultPage, setMessageUnreadCount]);
+  }, [appSettings.defaultPage, setMessageUnreadCount, setActivePage]);
 
   useEffect(() => {
     const initAuth = async () => {
@@ -112,7 +130,7 @@ export default function App() {
     setUser(userData);
     storage.set('lms_user', userData);
     const nextPage = getAccessiblePage(userData, getRequestedPage() || appSettings.defaultPage || getDefaultPage());
-    setActivePage(nextPage);
+    setActivePage(nextPage, { replace: true });
     setLastWorkspacePage(nextPage);
     setAuthNotice('');
   };
@@ -165,6 +183,7 @@ export default function App() {
       setLastWorkspacePage(nextPage);
     }
     setActivePage(nextPage);
+    setSidebarOpen(false);
   };
 
   if (loading) {
@@ -192,6 +211,8 @@ export default function App() {
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <Header
         user={user}
+        pageTitle={shellCopy.nav[resolvedActivePage] || shellCopy.footer[resolvedActivePage] || shellCopy.header.settings}
+        sidebarOpen={sidebarOpen}
         language={appSettings.language}
         onLogout={handleLogout}
         onNavigate={handleNavigate}
@@ -209,6 +230,7 @@ export default function App() {
           onClose={() => setSidebarOpen(false)}
           user={user}
           labels={shellCopy.nav}
+          language={appSettings.language}
         />
         <main id="main-content" className="main-content" tabIndex="-1">
           <Suspense fallback={pageLoadingFallback}>
