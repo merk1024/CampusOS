@@ -8,6 +8,13 @@ dist/
 build/
 coverage/
 output/playwright/
+# Keep only the reviewed pre-defense PDFs; other generated artifacts stay local.
+tmp/
+output/*
+!output/pdf/
+output/pdf/*
+!output/pdf/CampusOS_Predefense_Abdusaitov_Erbol.pdf
+!output/pdf/CampusOS_December_Predefense_Report.pdf
 playwright-report/
 test-results/
 .cache/

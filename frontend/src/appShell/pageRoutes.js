@@ -12,9 +12,25 @@ export function requestedPageFromUrl(url) {
   return Object.entries(PAGE_PATHS).find(([, path]) => path === pathname)?.[0] || 'dashboard';
 }
 
-export function writePageUrl(page, { replace = false } = {}) {
+export function normalizeCourseId(value) {
+  const id = String(value ?? '');
+  return /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id)) ? id : '';
+}
+
+export function requestedCourseFromUrl(url) {
+  const page = requestedPageFromUrl(url);
+  return page === 'courses' || page === 'assignments' ? normalizeCourseId(url.searchParams.get('course')) : '';
+}
+
+export function pageUrl(page, courseId) {
   const pathname = Object.hasOwn(PAGE_PATHS, page) ? PAGE_PATHS[page] : PAGE_PATHS.dashboard;
-  if (window.location.pathname === pathname && !window.location.search) return;
-  window.history[replace ? 'replaceState' : 'pushState'](null, '', pathname);
+  const id = page === 'courses' || page === 'assignments' ? normalizeCourseId(courseId) : '';
+  return id ? `${pathname}?course=${id}` : pathname;
+}
+
+export function writePageUrl(page, { replace = false, courseId } = {}) {
+  const path = pageUrl(page, courseId);
+  if (window.location.pathname + window.location.search === path) return;
+  window.history[replace ? 'replaceState' : 'pushState'](null, '', path);
   window.dispatchEvent(new Event('campusos:navigate'));
 }

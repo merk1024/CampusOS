@@ -4,7 +4,8 @@ import { api } from '../api';
 import EmptyState from './EmptyState';
 import StatusBanner from './StatusBanner';
 import StudentHome from './StudentHome';
-import { canManageAcademicRecords, getRoleLabel, hasAdminAccess, isStudentAccount } from '../roles';
+import { hasAdminAccess, isStudentAccount } from '../roles';
+import StaffHome from './StaffHome';
 
 function getDashboardCopy(language = 'English') {
   if (language === 'Kyrgyz') {
@@ -248,24 +249,6 @@ function getDashboardCopy(language = 'English') {
   };
 }
 
-function formatLastSeen(value, locale = 'en-GB', fallback = 'Session details will appear after the next authenticated refresh.') {
-  if (!value) {
-    return fallback;
-  }
-
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return value;
-  }
-
-  return parsed.toLocaleString(locale, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
 
 function getRiskSeverityLabel(severity, riskCopy) {
   if (severity === 'critical') return riskCopy.critical;
@@ -304,9 +287,6 @@ function escapeCsvValue(value) {
   return `"${String(value ?? '').replace(/"/g, '""')}"`;
 }
 
-function sanitizeUiCopy(value) {
-  return String(value ?? '').replaceAll('вЂ™', "'");
-}
 
 function downloadCsvFile(filename, headers, rows) {
   const csvLines = [
@@ -341,107 +321,8 @@ function StaffDashboard({ user, onNavigate, locale = 'en-GB', language = 'Englis
   const [reportNotice, setReportNotice] = useState('');
   const [reportError, setReportError] = useState('');
   const [exportingReport, setExportingReport] = useState('');
-  const roleLabel = getRoleLabel(user, language);
-  const firstName = user?.name?.split(' ')?.[0] || copy.firstNameFallback;
-  const displayName = user?.name?.trim() || copy.displayNameFallback;
   const isStudent = isStudentAccount(user);
-  const canManage = canManageAcademicRecords(user);
   const isAdmin = hasAdminAccess(user);
-  const accountMeta = user?.studentId
-    ? copy.accountMetaStudent(user.studentId)
-    : user?.email
-      ? copy.accountMetaLogin(user.email)
-      : copy.accountMetaMissing;
-  const groupLabel = user?.group || copy.groupNotSet;
-  const workspaceMode = isAdmin
-    ? copy.workspaceModes.admin
-    : canManage
-      ? copy.workspaceModes.manager
-      : copy.workspaceModes.student;
-  const nextFocus = isAdmin
-    ? copy.nextFocus.admin
-    : canManage
-      ? 'Open attendance or exams to continue today’s teaching workflow.'
-      : copy.nextFocus.student;
-  const actionCards = isAdmin
-    ? [
-        { id: 'userManagement', label: 'Manage users', description: 'Create, disable, or restore accounts.', icon: 'USR' },
-        { id: 'courses', label: 'Course operations', description: 'Assign teachers and enroll students in bulk.', icon: 'CRS' },
-        { id: 'integrations', label: 'Integration center', description: 'Review external snapshots and overrides.', icon: 'INT' },
-        { id: 'messages', label: 'Messages', description: 'Publish operational updates and review pinned notices.', icon: 'MSG' }
-      ]
-    : canManage
-      ? [
-          { id: 'attendance', label: 'Attendance', description: 'Open the roster and mark today’s sessions faster.', icon: 'ATT' },
-          { id: 'exams', label: 'Exams', description: 'Create, duplicate, and adjust academic assessments.', icon: 'EXM' },
-          { id: 'assignments', label: 'Assignments', description: 'Publish coursework and follow upcoming deadlines.', icon: 'ASN' },
-          { id: 'schedule', label: 'Schedule', description: 'Review linked classes, rooms, and subject timing.', icon: 'SCH' }
-        ]
-      : [
-          { id: 'schedule', label: 'Today’s schedule', description: 'Check current classes and personal timetable updates.', icon: 'SCH' },
-          { id: 'grades', label: 'Gradebook', description: 'Review published results and academic progress.', icon: 'GRD' },
-          { id: 'assignments', label: 'Assignments', description: 'Open tasks, due dates, and course requirements.', icon: 'ASN' },
-          { id: 'messages', label: 'Messages', description: 'Read announcements, exam notices, and updates.', icon: 'MSG' }
-        ];
-  const quickNotes = isAdmin
-    ? (language === 'Kyrgyz'
-        ? [
-            'Courses бөлүмүндөгү operations hub аркылуу массалык дайындап, roster экспорттой аласыз.',
-            'Интеграциялар override кол менен колдонулмайынча read-only бойдон калат.',
-            'Системалык audit жана queue активдүүлүгү ops endpoint аркылуу жеткиликтүү.'
-          ]
-        : [
-            'Use the operations hub in Courses for bulk teacher assignment and roster exports.',
-            'Integrations stay read-only unless you explicitly apply an override.',
-            'System audit and queue activity are available through the ops endpoints.'
-          ])
-    : canManage
-      ? (language === 'Kyrgyz'
-          ? [
-              'Катышуу таблица режими roster белгилөөнү ылдамдатууга ылайыкташкан.',
-              'Экзамен жана тапшырма агымдары кайталанма структуралар үчүн duplication колдойт.',
-              'Билдирүүлөрдү түз эле колдонуучунун inbox агымына жарыялоого болот.'
-            ]
-          : [
-              'Attendance table mode is optimized for fast roster marking.',
-              'Exam and assignment flows support duplication for repeated academic structures.',
-              'Messages can be published directly to the user inbox flow.'
-            ])
-      : (language === 'Kyrgyz'
-          ? [
-              'Курс карталары катталгандан кийин же академиялык байланыш пайда болгондо гана көрүнөт.',
-              'Баалар жана катышуу окутуучулар жазууну жарыялаган сайын жаңыланат.',
-              'Профиль жөндөөлөрү академиялык маалыматты так кармоого жардам берет.'
-            ]
-          : [
-              'Course cards only appear after enrollment or linked academic assignment.',
-              'Grades and attendance update as teachers publish live records.',
-              'Profile settings help keep your academic identity up to date.'
-            ]);
-  const displayNextFocus = sanitizeUiCopy(nextFocus);
-  const displayActionCards = actionCards.map((item) => ({
-    ...item,
-    label: sanitizeUiCopy(item.label),
-    description: sanitizeUiCopy(item.description)
-  }));
-  const displayQuickNotes = quickNotes.map((item) => sanitizeUiCopy(item));
-  const statusItems = [
-    {
-      title: copy.status.authTitle,
-      subtitle: copy.status.authSubtitle,
-      badge: 'LIVE'
-    },
-    {
-      title: workspaceMode,
-      subtitle: displayNextFocus,
-      badge: roleLabel
-    },
-    {
-      title: copy.status.accountTitle,
-      subtitle: accountMeta,
-      badge: groupLabel
-    }
-  ];
 
   useEffect(() => {
     const loadRiskFlags = async () => {
@@ -565,138 +446,13 @@ function StaffDashboard({ user, onNavigate, locale = 'en-GB', language = 'Englis
   };
 
   return (
-    <div className="page">
-      <div className="page-header">
-        <div>
-          <h1>{copy.greeting(firstName)}</h1>
-          <p>{copy.intro}</p>
-        </div>
-      </div>
-
-      <section className="dashboard-hero-card">
-        <div className="dashboard-hero-copy">
-          <span className="dashboard-eyebrow">{copy.heroKicker}</span>
-          <h2>{workspaceMode}</h2>
-          <p>{displayNextFocus}</p>
-        </div>
-        <div className="dashboard-pill-list" aria-label="Current account summary">
-          <span className="dashboard-pill">{roleLabel}</span>
-          <span className="dashboard-pill">{groupLabel}</span>
-          <span className="dashboard-pill">{user?.studentId ? copy.identityLinked : copy.emailIdentity}</span>
-        </div>
-      </section>
-
-      <div className="stats-grid">
-        <div className="stat-card" style={{ '--accent': '#8b5cf6' }}>
-          <span className="stat-icon">R</span>
-          <div className="stat-content">
-            <div className="stat-value">{roleLabel}</div>
-            <div className="stat-label">{copy.stats.currentRole}</div>
-          </div>
-        </div>
-
-        <div className="stat-card" style={{ '--accent': '#10b981' }}>
-          <span className="stat-icon">@</span>
-          <div className="stat-content">
-            <div className="stat-value stat-value-name">{displayName}</div>
-            <div className="stat-label">{copy.stats.accountOwner}</div>
-            <div className="stat-meta">{accountMeta}</div>
-          </div>
-        </div>
-
-        <div className="stat-card" style={{ '--accent': '#3b82f6' }}>
-          <span className="stat-icon">G</span>
-          <div className="stat-content">
-            <div className="stat-value">{user.group || copy.groupNotSet}</div>
-            <div className="stat-label">{copy.stats.group}</div>
-          </div>
-        </div>
-      </div>
-
-      <div className="dashboard-grid">
-        <div className="dash-card">
-          <div className="card-header">
-            <h3>{copy.sections.portalStatus}</h3>
-          </div>
-          <div className="activity-list">
-            {statusItems.map((item) => (
-              <div key={item.title} className="activity-item dashboard-status-item">
-                <span className="activity-icon">{item.badge}</span>
-                <div className="activity-content">
-                  <div className="activity-text">{item.title}</div>
-                  <div className="activity-time">{item.subtitle}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="dash-card">
-          <div className="card-header">
-            <h3>{copy.sections.quickActions}</h3>
-          </div>
-          <div className="dashboard-action-grid">
-            {displayActionCards.map((action) => (
-              <button
-                key={action.id}
-                type="button"
-                className="dashboard-action-card"
-                onClick={() => onNavigate?.(action.id)}
-              >
-                <span className="dashboard-action-icon">{action.icon}</span>
-                <div className="dashboard-action-copy">
-                  <strong>{action.label}</strong>
-                  <span>{action.description}</span>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="dash-card">
-          <div className="card-header">
-            <h3>{copy.sections.sessionSnapshot}</h3>
-          </div>
-          <div className="dashboard-context-grid">
-            <div className="dashboard-context-item">
-              <span className="dashboard-context-label">{copy.context.displayName}</span>
-              <strong>{displayName}</strong>
-            </div>
-            <div className="dashboard-context-item">
-              <span className="dashboard-context-label">{copy.context.role}</span>
-              <strong>{roleLabel}</strong>
-            </div>
-            <div className="dashboard-context-item">
-              <span className="dashboard-context-label">{copy.context.lastSeen}</span>
-              <strong>{formatLastSeen(user?.last_login_at || user?.lastLoginAt, locale, copy.lastSeenFallback)}</strong>
-            </div>
-            <div className="dashboard-context-item">
-              <span className="dashboard-context-label">{copy.context.nextStep}</span>
-              <strong>{isStudent ? copy.context.studentNext : copy.context.managerNext}</strong>
-            </div>
-          </div>
-        </div>
-
-        <div className="dash-card">
-          <div className="card-header">
-            <h3>{copy.sections.workspaceNotes}</h3>
-          </div>
-          <div className="deadline-list dashboard-note-list">
-            {displayQuickNotes.map((item) => (
-              <div key={item} className="deadline-item dashboard-note-item">
-                <div className="deadline-info">
-                  <span className="deadline-title">{item}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+    <div className="study-home staff-home">
+      <StaffHome key={`${user.id}:${isAdmin}`} user={user} isAdmin={isAdmin} onNavigate={onNavigate} language={language} locale={locale} />
 
         {isAdmin && (
-          <div className="dash-card">
-            <div className="card-header">
-              <h3>{copy.sections.reports}</h3>
-            </div>
+          <details className="academic-details staff-reports">
+            <summary>{copy.sections.reports}</summary>
+            <div className="dash-card">
 
             <StatusBanner
               tone="error"
@@ -758,9 +514,13 @@ function StaffDashboard({ user, onNavigate, locale = 'en-GB', language = 'Englis
                 </button>
               </div>
             </div>
-          </div>
+            </div>
+          </details>
         )}
 
+        <details className="academic-details staff-analytics">
+          <summary>{language === 'Kyrgyz' ? 'Академиялык аналитика' : 'Academic analytics'}</summary>
+          <div className="dashboard-grid">
         <div className="dash-card">
           <div className="card-header">
             <h3>{isStudent ? copy.sections.studentPerformance : copy.sections.teamPerformance}</h3>
@@ -1010,7 +770,8 @@ function StaffDashboard({ user, onNavigate, locale = 'en-GB', language = 'Englis
             </div>
           )}
         </div>
-      </div>
+          </div>
+        </details>
     </div>
   );
 }

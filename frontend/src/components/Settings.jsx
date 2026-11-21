@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { getDefaultPageLabel, getLanguageLabel, getShellCopy } from '../appPreferences';
 import StatusBanner from './StatusBanner';
@@ -24,13 +24,6 @@ function Settings({
   useEffect(() => {
     setFormState(settings);
   }, [settings]);
-
-  const summaryCards = useMemo(() => ([
-    { label: copy.summaryTheme, value: theme === 'dark' ? themeCopy.dark : themeCopy.light },
-    { label: copy.summaryLanguage, value: getLanguageLabel(formState.language, formState.language) },
-    { label: copy.summaryDefaultPage, value: getDefaultPageLabel(formState.defaultPage, formState.language) },
-    { label: copy.summaryDensity, value: formState.density === 'Compact' ? copy.densityCompact : copy.densityComfortable }
-  ]), [copy, formState.defaultPage, formState.density, formState.language, theme, themeCopy.dark, themeCopy.light]);
 
   const handleSave = (event) => {
     event.preventDefault();
@@ -63,7 +56,7 @@ function Settings({
       : copy.mobileBrowser;
 
   return (
-    <div className="page">
+    <div className="page academic-page settings-page account-page">
       <div className="page-header">
         <div>
           <h1>{copy.title}</h1>
@@ -73,19 +66,6 @@ function Settings({
 
       <StatusBanner tone="error" title={copy.saveErrorTitle} message={error} />
       <StatusBanner tone="success" title={copy.saveSuccessTitle} message={notice} />
-
-      <div className="management-summary-grid">
-        {summaryCards.map((item) => (
-          <div key={item.label} className="management-summary-card">
-            <span className="management-summary-label">{item.label}</span>
-            <strong>{item.value}</strong>
-          </div>
-        ))}
-        <div className="management-summary-card">
-          <span className="management-summary-label">{copy.summaryMobile}</span>
-          <strong>{mobileStatus}</strong>
-        </div>
-      </div>
 
       <form className="exam-form-card" onSubmit={handleSave}>
         <div className="exam-form-header">
@@ -158,10 +138,10 @@ function Settings({
         </div>
       </form>
 
-      <section className="exam-form-card mobile-pilot-card">
+      <details className="exam-form-card mobile-pilot-card">
+        <summary>{copy.mobileTitle}</summary>
         <div className="exam-form-header">
           <div>
-            <h3>{copy.mobileTitle}</h3>
             <p>{copy.mobileSubtitle}</p>
           </div>
         </div>
@@ -203,7 +183,7 @@ function Settings({
             </button>
           )}
         </div>
-      </section>
+      </details>
 
       <div className="management-toolbar">
         <div>

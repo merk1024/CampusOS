@@ -17,6 +17,7 @@ const SecurityCenter = lazy(() => import('../components/SecurityCenter'));
 
 export function renderActivePage({
   resolvedActivePage,
+  courseId,
   user,
   locale,
   language,
@@ -36,15 +37,15 @@ export function renderActivePage({
     case 'dashboard':
       return <Dashboard user={user} onNavigate={onNavigate} locale={locale} language={language} />;
     case 'courses':
-      return <CoursesPage user={user} language={language} locale={locale} />;
+      return <CoursesPage user={user} language={language} courseId={courseId} onNavigate={onNavigate} />;
     case 'schedule':
-      return <Schedule user={user} language={language} />;
+      return <Schedule user={user} language={language} onNavigate={onNavigate} />;
     case 'exams':
       return <Exams user={user} language={language} locale={locale} />;
     case 'grades':
       return <Grades user={user} language={language} locale={locale} />;
     case 'assignments':
-      return <Assignments user={user} language={language} locale={locale} />;
+      return <Assignments user={user} language={language} locale={locale} courseId={courseId} onNavigate={onNavigate} />;
     case 'attendance':
       return <AttendancePage user={user} language={language} locale={locale} />;
     case 'messages':

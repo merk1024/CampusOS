@@ -14,6 +14,11 @@ dependency is required for this flat set of sections.
   are accepted and replaced with the canonical section address after sign-in.
 - Unknown or inaccessible pages fall back to the dashboard. This is a UI guard,
   not a replacement for server authorization.
+- Linked timetable entries open `/courses?course=ID`. A course links to
+  `/assignments?course=ID`, which filters the assignments already returned by
+  the authenticated API. Course IDs do not grant access to additional records.
+- A course deep link requires the current server catalog. A missing course
+  displays an unavailable state instead of opening a cached course by ID.
 
 The frontend host must serve `index.html` for section paths. Both Render
 Blueprints already configure this rewrite. Vite and the local demo gateway

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import EmptyState from './EmptyState';
 import StatusBanner from './StatusBanner';
+import CourseLink from './CourseLink';
+import { normalizeCourseId } from '../appShell/pageRoutes';
 import { canManageAcademicRecords, hasAdminAccess, isStudentAccount } from '../roles';
 
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -388,7 +390,7 @@ const matchesScope = (item, scope) => {
   return true;
 };
 
-function Schedule({ language = 'English' }) {
+function Schedule({ language = 'English', onNavigate }) {
   const copy = SCHEDULE_COPY[language] || SCHEDULE_COPY.English;
   const [schedule, setSchedule] = useState([]);
   const [courses, setCourses] = useState([]);
@@ -1311,7 +1313,9 @@ function Schedule({ language = 'English' }) {
                   ) : (
                     <div key={`${item.id}-${item.time_slot}`} className="schedule-overview-item" style={overviewStyle}>
                       <span>{getSlotStart(item.time_slot)}</span>
-                      <strong>{item.subject}</strong>
+                      <strong>{normalizeCourseId(item.course_id)
+                        ? <CourseLink className="schedule-course-link" courseId={item.course_id} onNavigate={onNavigate}>{item.subject}</CourseLink>
+                        : item.subject}</strong>
                       <small>{item.room || copy.roomTbd}</small>
                     </div>
                   );
@@ -1367,15 +1371,17 @@ function Schedule({ language = 'English' }) {
                       <>
                         <div className="schedule-mobile-time">{getSlotStart(item.time_slot)}</div>
                         <div className="schedule-mobile-copy">
-                          <strong>{item.subject}</strong>
+                          <strong>{!canEdit && normalizeCourseId(item.course_id)
+                            ? <CourseLink className="schedule-course-link" courseId={item.course_id} onNavigate={onNavigate}>{item.subject}</CourseLink>
+                            : item.subject}</strong>
                           <span>{item.room || copy.roomTbd}</span>
                         </div>
                       </>
                     );
 
                     return canEdit ? (
+                      <div key={`${item.id}-${item.time_slot}`} className="schedule-mobile-edit-row">
                       <button
-                        key={`${item.id}-${item.time_slot}`}
                         type="button"
                         className="schedule-mobile-strip"
                         style={mobileStyle}
@@ -1383,6 +1389,10 @@ function Schedule({ language = 'English' }) {
                       >
                         {content}
                       </button>
+                      {normalizeCourseId(item.course_id) && <CourseLink className="schedule-course-link course-context-link" courseId={item.course_id} onNavigate={onNavigate}>
+                        {language === 'Kyrgyz' ? 'Курсту ачуу' : 'Open course'}
+                      </CourseLink>}
+                      </div>
                     ) : (
                       <div
                         key={`${item.id}-${item.time_slot}`}
@@ -1469,7 +1479,9 @@ function Schedule({ language = 'English' }) {
               >
                 {block.type === 'occupied' ? (
                   <div className="class-info">
-                    <div className="class-subject">{block.entry.subject}</div>
+                    <div className="class-subject">{normalizeCourseId(block.entry.course_id)
+                      ? <CourseLink className="schedule-course-link" courseId={block.entry.course_id} onNavigate={onNavigate}>{block.entry.subject}</CourseLink>
+                      : block.entry.subject}</div>
                     <div className="class-room-chip">{block.entry.room || copy.roomTbd}</div>
                   </div>
                 ) : canEdit ? <div className="empty-slot"><span>{dropTarget?.day === block.day && dropTarget?.startSlot === block.startSlot ? copy.dropToCopy : copy.addClass}</span></div> : null}

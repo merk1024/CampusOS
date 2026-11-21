@@ -1,0 +1,65 @@
+/* Record pages use the same compact surfaces as the academic workspace. */
+.app .attendance-page, .app .lms-courses, .app .cd-wrap {
+  --muted: var(--text-muted);
+  width: 100%; max-width: 1280px; min-height: 0; padding: 0 0 32px; margin: 0 auto;
+  font-family: inherit; animation: none;
+}
+.app .lms-header, .app .att-header { margin-bottom: 24px; gap: 20px; }
+.app .lms-title, .app .att-header h2 { background: none; -webkit-text-fill-color: currentColor; color: var(--text); font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 600; letter-spacing: -.03em; }
+.app .lms-sub, .app .att-header p { font-size: .85rem; color: var(--text-muted); }
+.app .lms-stats, .app .att-summary-grid { display: flex; flex-wrap: wrap; gap: 12px 24px; border-block: 1px solid var(--border); padding: 14px 0; margin-bottom: 20px; }
+.app .lms-stat, .app .att-summary-card { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; transform: none; min-width: 0; }
+.app .lms-stat::before { display: none; }
+.app .lms-stat > div, .app .att-summary-card { display: flex; align-items: baseline; gap: 8px; }
+.app .lms-stat-val, .app .att-summary-card strong { background: none; -webkit-text-fill-color: currentColor; color: var(--text); font-family: inherit; font-size: 1rem; font-weight: 600; }
+.app .lms-stat-lbl, .app .att-summary-card span { font-size: .75rem; color: var(--text-muted); }
+.app .lms-controls { padding: 14px; border-radius: 10px; box-shadow: none; gap: 16px; }
+.app .lms-controls-actions { min-width: 0; flex-wrap: wrap; }
+.app .lms-search { min-width: min(220px, 100%); min-height: 44px; border: 1px solid var(--border); border-radius: 7px; background: var(--input-bg); color: var(--text); }
+.app .lms-tabs { border: 0; box-shadow: none; padding: 0; gap: 4px; }
+.app .lms-tab { min-height: 44px; border-radius: 7px; font: inherit; font-size: .85rem; color: var(--text-light); }
+.app .lms-tab::before { display: none; }
+.app .lms-tab.active { color: var(--accent-hover); background: var(--surface-soft-hover); }
+.app .lms-grid { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 18px; }
+.app .cv-card { border: 1px solid var(--border); border-radius: 10px; box-shadow: none; animation: none; }
+.app .cv-card:hover, .app .lms-pstrip-item:hover { transform: none; box-shadow: none; }
+.app .cv-card-name { display: block; text-align: left; width: 100%; padding: 0; border: 0; background: transparent; color: var(--text); font-family: inherit; font-size: 1.05rem; font-weight: 600; line-height: 1.5; cursor: pointer; overflow-wrap: anywhere; }
+.app .cv-card-desc { font-size: .83rem; line-height: 1.6; color: var(--text-muted); }
+.app .cv-card-top, .app .cv-card-footer { background: var(--surface); }
+.app .cv-card-meta { font-size: .75rem; }
+.app .lms-create-btn, .app .cd-btn-pri, .app .cd-btn-sec, .app .cv-btn-join, .app .cv-btn-leave { min-height: 44px; border-radius: 7px; box-shadow: none; transform: none; font-family: inherit; }
+.app .lms-pstrip-item { width: 100%; text-align: left; font: inherit; color: var(--text); border-radius: 8px; box-shadow: none; }
+.app .cd-hero, .app .cd-panel { box-shadow: none; border-radius: 10px; }
+.app .att-panel, .app .att-date-card, .app .att-rate-card, .app .att-history-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: none; }
+.app .att-date-card, .app .att-rate-card { min-width: 180px; padding: 12px 16px; }
+.app .att-rate-card strong { font-size: 1.5rem; }
+.app .att-shell { gap: 18px; }
+.app .att-panel-head h3 { font-size: 1rem; }
+.app .att-history-card { padding: 16px; }
+.app .att-panel-head select { width: auto; min-width: 160px; max-width: 100%; }
+.app .attendance-page input, .app .attendance-page select { border-radius: 7px; min-height: 44px; }
+.app .attendance-page button:hover { transform: none; }
+.app .att-save-btn { min-height: 44px; border-radius: 7px; box-shadow: none; }
+.app .attendance-analytics-disclosure { margin-top: 0; }
+.app .grades-page .data-table-card, .app .grades-page .exam-form-card { border: 1px solid var(--border); border-radius: 10px; box-shadow: none; }
+.app .grades-page .data-table th { font-size: .75rem; color: var(--text-muted); }
+.app .grades-page .data-table td { font-size: .85rem; }
+.app .grades-page .data-table-scroll { max-width: 100%; }
+.app .grades-page .grades-toolbar { align-items: stretch; }
+@media (max-width: 600px) {
+  .app .lms-header, .app .att-header { flex-direction: column; align-items: stretch; }
+  .app .lms-controls, .app .lms-controls-actions { flex-direction: column; align-items: stretch; }
+  .app .lms-controls-copy { min-width: 0; }
+  .app .lms-search { width: 100%; min-width: 0; }
+  .app .lms-tabs { flex-wrap: wrap; }
+  .app .lms-course-form-grid, .app .cd-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .app .att-panel-head { flex-wrap: wrap; gap: 12px; }
+  .app .att-panel-head select { width: 100%; }
+  .app .att-history-card { flex-direction: column; align-items: stretch; gap: 12px; }
+  .app .grades-page .data-table, .app .grades-page .data-table tbody { display: block; min-width: 0; width: 100%; }
+  .app .grades-page .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .app .grades-page .data-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px; gap: 12px; border-bottom: 1px solid var(--border); }
+  .app .grades-page .data-table td { display: block; padding: 0; border: 0; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .app .grades-page .data-table td::before { display: block; content: attr(data-label); font-size: .7rem; color: var(--text-muted); margin-bottom: 5px; }
+  .app .grades-page .data-table td:first-child, .app .grades-page .data-table td:last-child { grid-column: 1 / -1; }
+}

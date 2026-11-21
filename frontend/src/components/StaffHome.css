@@ -1,0 +1,14 @@
+.staff-home .study-home-shortcuts button { justify-content: flex-start; }
+.staff-home .study-home-shortcuts button > span:last-child { margin: 0; overflow-wrap: anywhere; }
+.staff-shortcut-icon { display: inline-flex; flex: 0 0 20px; color: var(--accent-hover); }
+.staff-shortcut-icon svg { width: 20px; height: 20px; }
+.staff-home .staff-overview { margin-bottom: 24px; }
+.staff-alert-summary { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.staff-alert-count { font-size: 2rem; font-weight: 600; min-width: 48px; color: var(--text); }
+.staff-alert-count.has-warnings { color: var(--text); background: color-mix(in srgb, var(--warning) 20%, var(--surface)); border-radius: 8px; text-align: center; padding: 2px 8px; }
+.staff-alert-summary small { color: var(--text-muted); }
+.staff-home .staff-reports, .staff-home .staff-analytics { margin-top: 18px; }
+.staff-home .dash-card { box-shadow: none; border: 1px solid var(--border); border-radius: 10px; }
+.staff-home .dashboard-grid { margin-top: 12px; }
+.staff-home .staff-security-link { min-height: 44px; }
+@media (max-width: 480px) { .staff-home .study-home-section-heading { flex-wrap: wrap; } }

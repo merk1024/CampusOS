@@ -1,0 +1,36 @@
+import { test, expect } from '@playwright/test';
+
+test('a mobile timetable links to the course, materials and only its assignments', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/schedule');
+  await page.locator('#campusos-login').fill('240141052');
+  await page.locator('#campusos-password').fill('CampusOS-E2E-Only-2026!');
+  await page.locator('button[type="submit"]').click();
+  const link = page.locator('.schedule-course-link').filter({ visible: true }).first();
+  await expect(link).toBeVisible();
+  const target = await link.getAttribute('href');
+  const courseId = new URL(target, 'http://127.0.0.1:4173').searchParams.get('course');
+  expect(courseId).toMatch(/^\d+$/);
+  const response = await page.request.get('http://127.0.0.1:5117/api/assignments');
+  expect(response.ok()).toBe(true);
+  const { assignments } = await response.json();
+  await link.click();
+  await expect(page).toHaveURL(/\/courses\?course=\d+$/);
+  await expect(page.locator('.cd-wrap')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.cd-wrap')).toBeVisible();
+  const materials = page.getByRole('button', { name: /^Materials/ });
+  await materials.click();
+  await expect(materials).toHaveClass(/\bactive\b/);
+  await page.getByRole('link', { name: 'Course assignments', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/assignments\\?course=${courseId}$`));
+  await expect(page.getByRole('link', { name: 'All courses', exact: true })).toBeVisible();
+  const cards = page.locator('.assignment-card');
+  await expect(cards).toHaveCount(assignments.filter(item => String(item.course_id) === courseId).length);
+  for (const card of await cards.all()) await expect(card).toHaveAttribute('data-course-id', courseId);
+  await page.goBack();
+  await expect(page.locator('.cd-wrap')).toBeVisible();
+  await page.goto('/courses?course=99999999');
+  await expect(page.getByText('Course not available', { exact: true })).toBeVisible();
+  await expect(page.locator('.cd-wrap')).toHaveCount(0);
+});

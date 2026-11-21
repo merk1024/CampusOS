@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { requestedPageFromUrl, writePageUrl } from './pageRoutes';
+import { requestedCourseFromUrl, requestedPageFromUrl, writePageUrl } from './pageRoutes';
 
 function subscribe(onChange) {
   window.addEventListener('popstate', onChange);
@@ -14,6 +14,7 @@ const getSnapshot = () => window.location.pathname + window.location.search;
 
 export default function usePageNavigation(defaultPage) {
   const locationKey = useSyncExternalStore(subscribe, getSnapshot, () => '/');
-  const activePage = requestedPageFromUrl(new URL(locationKey, 'http://campusos.local')) || defaultPage;
-  return { activePage, setActivePage: writePageUrl, locationKey };
+  const url = new URL(locationKey, 'http://campusos.local');
+  const activePage = requestedPageFromUrl(url) || defaultPage;
+  return { activePage, setActivePage: writePageUrl, locationKey, courseId: requestedCourseFromUrl(url) };
 }

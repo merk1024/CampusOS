@@ -53,3 +53,8 @@
   .academic-page .schedule-batch-toolbar { align-items: stretch; flex-direction: column; }
   .academic-page .schedule-batch-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 }
+.course-context-link, .schedule-course-link { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
+.course-context-link { display: inline-flex; align-items: center; min-height: 44px; padding: 4px 8px; color: var(--accent-hover); font-size: .85rem; overflow-wrap: anywhere; }
+.assignment-course-context { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.schedule-mobile-edit-row > button.schedule-mobile-strip { width: 100%; }
+.schedule-course-link:focus-visible, .course-context-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
