@@ -331,6 +331,20 @@ export const api = {
     });
   },
 
+  async getCourseContent(id) {
+    return request(`/courses/${id}/content`, {
+      headers: getHeaders()
+    });
+  },
+
+  async saveCourseContent(id, content) {
+    return request(`/courses/${id}/content`, {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify(content)
+    });
+  },
+
   async deleteCourse(id) {
     return request(`/courses/${id}`, {
       method: 'DELETE',

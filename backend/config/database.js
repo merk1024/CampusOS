@@ -438,6 +438,22 @@ const getMigrationDefinitions = () => ([
     async apply(context) {
       await require('../security/auditIntegritySchema').migrateAuditIntegrity(context);
     }
+  },
+  {
+    version: '2026-12-16-010-course-content',
+    description: 'Store course topics and materials on the server instead of the browser',
+    async apply(context) {
+      const timestamp = context.client === 'postgres' ? 'TIMESTAMPTZ' : 'DATETIME';
+      await context.runStatements([
+        `CREATE TABLE IF NOT EXISTS course_content (
+          course_id INTEGER PRIMARY KEY REFERENCES courses(id) ON DELETE CASCADE,
+          topics TEXT NOT NULL DEFAULT '[]',
+          materials TEXT NOT NULL DEFAULT '[]',
+          updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          updated_at ${timestamp} DEFAULT CURRENT_TIMESTAMP
+        )`
+      ]);
+    }
   }
 ]);
 

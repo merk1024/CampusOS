@@ -351,6 +351,14 @@ const replaceCourse = (courses, nextCourse) => {
   return copy;
 };
 
+const isSafeHttpUrl = (value) => {
+  try {
+    return ['http:', 'https:'].includes(new URL(String(value || '')).protocol);
+  } catch {
+    return false;
+  }
+};
+
 const persistCourseContent = (course) => {
   const key = getCourseKey(course);
   if (!key) return;
@@ -1010,6 +1018,12 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
   const [currentCourse, setCurrentCourse] = useState(course);
 
   const canEdit = userRole === 'admin' || userRole === 'teacher';
+  // Topics and materials of a server course live in the API; local-only cards keep the browser copy.
+  const serverContentId = linkedCourseId || '';
+  const [contentState, setContentState] = useState(serverContentId ? 'loading' : 'local');
+  const [contentNotice, setContentNotice] = useState('');
+  const [serverCanEdit, setServerCanEdit] = useState(false);
+  const canEditContent = serverContentId ? serverCanEdit : canEdit;
   const materialIcons = { pdf: 'PDF', video: 'VID', pptx: 'PPT', link: 'URL', docx: 'DOC', other: 'FILE' };
 
   const syncCourse = (nextCourse) => {
@@ -1026,6 +1040,61 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
       teacher_id: normalizeTeacherId(hydrated.teacher_id)
     });
     onCourseChange?.(hydrated);
+  };
+
+  useEffect(() => {
+    if (!serverContentId) return undefined;
+    let cancelled = false;
+    const localTopics = Array.isArray(course.topics) ? course.topics : [];
+    const localMaterials = Array.isArray(course.materials) ? course.materials : [];
+
+    (async () => {
+      try {
+        let content = await api.getCourseContent(serverContentId);
+        const serverEmpty = !content.topics.length && !content.materials.length;
+        const hasLocalDraft = localTopics.length > 0 || localMaterials.length > 0;
+        let notice = '';
+        if (serverEmpty && hasLocalDraft && content.canEdit) {
+          // One-time upload of notes that earlier versions kept only in this browser.
+          content = await api.saveCourseContent(serverContentId, { topics: localTopics, materials: localMaterials });
+          notice = language === 'Kyrgyz'
+            ? 'Бул браузердеги темалар жана материалдар серверге жүктөлдү.'
+            : 'Topics and materials saved in this browser were uploaded to the server.';
+        }
+        if (cancelled) return;
+        const hydrated = enhanceCourse({ ...course, topics: content.topics, materials: content.materials }, language);
+        persistCourseContent(hydrated);
+        setCurrentCourse((current) => ({ ...current, topics: hydrated.topics, materials: hydrated.materials }));
+        setServerCanEdit(Boolean(content.canEdit));
+        setContentNotice(notice);
+        setContentState('server');
+      } catch (error) {
+        if (cancelled) return;
+        setServerCanEdit(false);
+        setContentNotice(error.message || 'Course content could not be loaded');
+        setContentState('error');
+      }
+    })();
+
+    return () => { cancelled = true; };
+  // Load once per opened course; the parent remounts Detail for another course or user.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverContentId]);
+
+  const saveContent = async ({ topics = currentCourse.topics, materials = currentCourse.materials }) => {
+    if (!serverContentId) {
+      syncCourse({ ...currentCourse, topics, materials });
+      return true;
+    }
+    try {
+      const saved = await api.saveCourseContent(serverContentId, { topics, materials });
+      syncCourse({ ...currentCourse, topics: saved.topics, materials: saved.materials });
+      setContentNotice('');
+      return true;
+    } catch (error) {
+      window.alert(error.message || 'Failed to save course content');
+      return false;
+    }
   };
 
   const saveCourseMeta = async (event) => {
@@ -1102,11 +1171,10 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
     setProgress({ pct, done });
   };
 
-  const addTopic = (event) => {
+  const addTopic = async (event) => {
     event.preventDefault();
 
-    syncCourse({
-      ...currentCourse,
+    const saved = await saveContent({
       topics: [
         ...currentCourse.topics,
         {
@@ -1117,23 +1185,22 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
         }
       ]
     });
+    if (!saved) return;
 
     setTopic({ week: 1, title: '', desc: '' });
     setShowTopicForm(false);
   };
 
   const deleteTopic = (topicId) => {
-    syncCourse({
-      ...currentCourse,
+    saveContent({
       topics: currentCourse.topics.filter((item) => item.id !== topicId)
     });
   };
 
-  const addMaterial = (event) => {
+  const addMaterial = async (event) => {
     event.preventDefault();
 
-    syncCourse({
-      ...currentCourse,
+    const saved = await saveContent({
       materials: [
         ...currentCourse.materials,
         {
@@ -1146,14 +1213,14 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
         }
       ]
     });
+    if (!saved) return;
 
     setMaterial({ title: '', type: 'pdf', url: '', size: '' });
     setShowMaterialForm(false);
   };
 
   const deleteMaterial = (materialId) => {
-    syncCourse({
-      ...currentCourse,
+    saveContent({
       materials: currentCourse.materials.filter((item) => item.id !== materialId)
     });
   };
@@ -1219,6 +1286,8 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
       </div>
 
       <div className="cd-body">
+        {contentState === 'loading' && <StatusBanner tone="info" message={language === 'Kyrgyz' ? 'Курстун мазмуну жүктөлүүдө...' : 'Loading course content...'} />}
+        {contentNotice && <StatusBanner tone={contentState === 'error' ? 'error' : 'success'} message={contentNotice} />}
         {canEdit && showCourseForm && (
           <form className="cd-inline-form" onSubmit={saveCourseMeta}>
             <div className="cd-form-grid">
@@ -1269,7 +1338,7 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
           <div>
             {userRole === 'student' && <div className="cd-hint">{copy.hint}</div>}
 
-            {canEdit && (
+            {canEditContent && (
               <button className="cd-add-btn" onClick={() => setShowTopicForm((value) => !value)}>
                 {showTopicForm ? copy.cancel : copy.addTopic}
               </button>
@@ -1319,7 +1388,7 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
                         <div className="cd-topic-title">{item.title}</div>
                         {item.desc && <div className="cd-topic-desc">{item.desc}</div>}
                       </div>
-                      {canEdit && (
+                      {canEditContent && (
                         <button
                           className="cd-row-del"
                           onClick={(event) => {
@@ -1340,7 +1409,7 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
 
         {tab === 'materials' && (
           <div>
-            {canEdit && (
+            {canEditContent && (
               <button className="cd-add-btn" onClick={() => setShowMaterialForm((value) => !value)}>
                 {showMaterialForm ? copy.cancel : copy.addMaterial}
               </button>
@@ -1392,8 +1461,8 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
                   <div className="cd-mat-title">{item.title}</div>
                   <div className="cd-mat-info">{item.size} - {item.date}</div>
                   <div className="cd-mat-actions">
-                    {item.url ? <a href={item.url} target="_blank" rel="noreferrer">{copy.open}</a> : <span>{copy.localNote}</span>}
-                    {canEdit && <button onClick={() => deleteMaterial(item.id)}>{copy.remove}</button>}
+                    {isSafeHttpUrl(item.url) ? <a href={item.url} target="_blank" rel="noopener noreferrer">{copy.open}</a> : <span>{copy.localNote}</span>}
+                    {canEditContent && <button onClick={() => deleteMaterial(item.id)}>{copy.remove}</button>}
                   </div>
                 </div>
               ))}

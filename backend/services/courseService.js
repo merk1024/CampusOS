@@ -437,10 +437,27 @@ async function unenrollStudentFromCourse({ courseId, studentUserId }) {
     throw createServiceError(404, 'Course not found');
   }
 
-  await db.run(
+  const student = await db.get('SELECT student_id FROM users WHERE id = ?', [studentUserId]);
+  const academicRecord = student?.student_id && await db.get(
+    `SELECT 1 AS found FROM grades g JOIN exams e ON e.id = g.exam_id
+       WHERE e.course_id = ? AND g.student_id = ?
+     UNION ALL
+     SELECT 1 AS found FROM attendance a JOIN schedule s ON s.id = a.schedule_id
+       WHERE s.course_id = ? AND a.student_id = ?
+     LIMIT 1`,
+    [courseId, student.student_id, courseId, student.student_id]
+  );
+  if (academicRecord) {
+    throw createServiceError(409, 'This course already has your grades or attendance. Ask the dean office to change the enrollment.');
+  }
+
+  const result = await db.run(
     'DELETE FROM course_enrollments WHERE course_id = ? AND student_id = ?',
     [courseId, studentUserId]
   );
+  if (!result.changes) {
+    throw createServiceError(404, 'You are not enrolled in this course');
+  }
 }
 
 module.exports = {
