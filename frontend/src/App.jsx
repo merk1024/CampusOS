@@ -32,11 +32,12 @@ import {
 import useClientErrorReporting from './appShell/useClientErrorReporting';
 import useMessageNotifications from './appShell/useMessageNotifications';
 import useMobileSidebarLock from './appShell/useMobileSidebarLock';
+import usePageNavigation from './appShell/usePageNavigation';
 
 export default function App() {
   const [appSettings, setAppSettings] = useState(() => resolveAppSettings(readAppSettings()));
   const [user, setUser] = useState(null);
-  const [activePage, setActivePage] = useState(() => getRequestedPage() || getDefaultPage());
+  const { activePage, setActivePage, locationKey, courseId } = usePageNavigation(appSettings.defaultPage || getDefaultPage());
   const [lastWorkspacePage, setLastWorkspacePage] = useState(() => getRequestedPage() || getDefaultPage());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -59,6 +60,23 @@ export default function App() {
   useClientErrorReporting(user);
 
   useEffect(() => {
+    if (!user) return;
+    setActivePage(resolvedActivePage, { replace: true, courseId });
+    document.title = `${shellCopy.nav[resolvedActivePage] || shellCopy.footer[resolvedActivePage] || shellCopy.header.settings} | CampusOS`;
+  }, [user, resolvedActivePage, courseId, locationKey, setActivePage, shellCopy]);
+
+  useEffect(() => {
+    if (!user) return;
+    window.scrollTo(0, 0);
+  }, [resolvedActivePage, courseId, user]);
+
+  useEffect(() => {
+    const closeNavigation = () => setSidebarOpen(false);
+    window.addEventListener('popstate', closeNavigation);
+    return () => window.removeEventListener('popstate', closeNavigation);
+  }, []);
+
+  useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.density = appSettings.density === 'Compact' ? 'compact' : 'comfortable';
     document.documentElement.lang = getHtmlLangCode(appSettings.language);
@@ -69,7 +87,6 @@ export default function App() {
   useEffect(() => {
     const handleAuthSessionExpired = (event) => {
       setUser(null);
-      setActivePage(getRequestedPage() || appSettings.defaultPage || getDefaultPage());
       setSidebarOpen(false);
       setAuthNotice(event.detail?.message || SESSION_EXPIRED_MESSAGE);
       setMessageUnreadCount(0);
@@ -80,7 +97,7 @@ export default function App() {
     return () => {
       window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, handleAuthSessionExpired);
     };
-  }, [appSettings.defaultPage, setMessageUnreadCount]);
+  }, [setMessageUnreadCount]);
 
   useEffect(() => {
     const initAuth = async () => {
@@ -112,7 +129,7 @@ export default function App() {
     setUser(userData);
     storage.set('lms_user', userData);
     const nextPage = getAccessiblePage(userData, getRequestedPage() || appSettings.defaultPage || getDefaultPage());
-    setActivePage(nextPage);
+    setActivePage(nextPage, { replace: true, courseId });
     setLastWorkspacePage(nextPage);
     setAuthNotice('');
   };
@@ -126,7 +143,6 @@ export default function App() {
 
     setUser(null);
     clearAuthSession();
-    setActivePage(getRequestedPage() || appSettings.defaultPage || getDefaultPage());
     setSidebarOpen(false);
     setAuthNotice('');
     setMessageUnreadCount(0);
@@ -159,12 +175,13 @@ export default function App() {
     setAppSettings(resolveAppSettings(nextSettings));
   };
 
-  const handleNavigate = (page) => {
+  const handleNavigate = (page, { courseId: targetCourseId } = {}) => {
     const nextPage = getAccessiblePage(user, page);
     if (!['privacy', 'terms', 'support'].includes(nextPage)) {
       setLastWorkspacePage(nextPage);
     }
-    setActivePage(nextPage);
+    setActivePage(nextPage, { courseId: nextPage === page ? targetCourseId : undefined });
+    setSidebarOpen(false);
   };
 
   if (loading) {
@@ -192,6 +209,8 @@ export default function App() {
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <Header
         user={user}
+        pageTitle={shellCopy.nav[resolvedActivePage] || shellCopy.footer[resolvedActivePage] || shellCopy.header.settings}
+        sidebarOpen={sidebarOpen}
         language={appSettings.language}
         onLogout={handleLogout}
         onNavigate={handleNavigate}
@@ -209,11 +228,13 @@ export default function App() {
           onClose={() => setSidebarOpen(false)}
           user={user}
           labels={shellCopy.nav}
+          language={appSettings.language}
         />
         <main id="main-content" className="main-content" tabIndex="-1">
           <Suspense fallback={pageLoadingFallback}>
             {renderActivePage({
               resolvedActivePage,
+              courseId,
               user,
               locale,
               language: appSettings.language,

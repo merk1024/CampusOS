@@ -4,7 +4,8 @@ import { api, AUTH_SESSION_EXPIRED_EVENT, clearAuthSession } from '../api';
 import EmptyState from './EmptyState';
 import StatusBanner from './StatusBanner';
 import AvatarBadge from './AvatarBadge';
-import { getRoleLabel } from '../roles';
+import { getRoleLabel, hasAdminAccess } from '../roles';
+import MfaSettings from './MfaSettings';
 
 const PERSONAL_PROFILE_FIELDS = [
   'name', 'phone', 'avatar', 'date_of_birth', 'address', 'emergency_contact', 'father_name'
@@ -326,6 +327,7 @@ function Profile({ onUserChange, language = 'English', locale = 'en-GB' }) {
     if (row.control === 'textarea') {
       return (
         <textarea
+          aria-label={row.label}
           value={formData[row.field] || ''}
           onChange={(event) => setFormData({ ...formData, [row.field]: event.target.value })}
           rows="3"
@@ -335,6 +337,7 @@ function Profile({ onUserChange, language = 'English', locale = 'en-GB' }) {
 
     return (
       <input
+        aria-label={row.label}
         type={row.type || 'text'}
         value={formData[row.field] || ''}
         onChange={(event) => setFormData({ ...formData, [row.field]: event.target.value })}
@@ -376,7 +379,7 @@ function Profile({ onUserChange, language = 'English', locale = 'en-GB' }) {
   }
 
   return (
-    <div className="page">
+    <div className="page academic-page profile-page account-page">
       <div className="page-header">
         <div>
           <h1>{copy.pageTitle}</h1>
@@ -483,6 +486,9 @@ function Profile({ onUserChange, language = 'English', locale = 'en-GB' }) {
             </button>
           </div>
         )}
+        <section className="account-security" aria-labelledby="account-security-title">
+          <h2 id="account-security-title">{language === 'Kyrgyz' ? 'Аккаунттун коопсуздугу' : 'Account security'}</h2>
+        {hasAdminAccess(profile) && <MfaSettings language={language} />}
         <form className="portal-section-card" onSubmit={handleChangePassword}>
           <div className="portal-section-header">
             <h3>{copy.passwordTitle}</h3>
@@ -514,6 +520,7 @@ function Profile({ onUserChange, language = 'English', locale = 'en-GB' }) {
             </button>
           </div>
         </form>
+        </section>
       </div>
     </div>
   );

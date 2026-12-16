@@ -1,0 +1,38 @@
+.app .account-page { max-width: 1100px; }
+.app .account-page .portal-profile { gap: 20px; }
+.app .account-page .portal-summary-card, .app .account-page .portal-section-card,
+.app .account-page .exam-form-card { background: var(--surface); border: 1px solid var(--border); box-shadow: none; border-radius: 10px; padding: 22px; }
+.app .account-page .portal-summary-card { align-items: center; }
+.app .account-page .portal-summary-copy h2 { font-size: 1.35rem; font-weight: 600; letter-spacing: -.02em; }
+.app .account-page .portal-summary-copy p, .app .account-page .portal-summary-meta { color: var(--text-muted); font-size: .82rem; }
+.app .account-page .profile-avatar-large { width: 72px; height: 72px; box-shadow: none; }
+.app .account-page .portal-section-header h3, .app .account-page .exam-form-header h3,
+.app .account-page .mfa-settings h3 { font-size: 1rem; font-weight: 600; }
+.app .account-page .portal-section-header p, .app .account-page .exam-form-header p,
+.app .account-page .page-context-note { font-size: .83rem; line-height: 1.65; color: var(--text-muted); }
+.app .account-page .portal-section-header { margin-bottom: 14px; }
+.app .account-page .portal-row { padding: 12px 0; font-size: .85rem; }
+.app .account-page .portal-label { color: var(--text-muted); font-size: .8rem; }
+.app .account-page .portal-value { min-width: 0; overflow-wrap: anywhere; }
+.app .account-page input, .app .account-page select, .app .account-page textarea { border: 1px solid var(--border); border-radius: 7px; background: var(--input-bg); color: var(--text); min-height: 44px; max-width: 100%; font: inherit; font-size: .85rem; }
+.app .account-page .portal-actions { gap: 10px; flex-wrap: wrap; }
+.app .account-page .btn-primary, .app .account-page .btn-secondary { min-height: 44px; box-shadow: none; transform: none; }
+.account-security { display: grid; gap: 16px; min-width: 0; margin-top: 12px; }
+.account-security > h2 { font-size: 1.1rem; font-weight: 600; }
+.app .account-page .account-security > .portal-section-card { margin: 0; }
+.app .account-page .mobile-pilot-card { margin-top: 20px; }
+.mobile-pilot-card > summary { cursor: pointer; min-height: 44px; font-size: 1rem; font-weight: 500; padding: 10px 0; }
+.mobile-pilot-card > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.app .settings-page > .management-toolbar { margin-top: 20px; }
+.app .account-page .mfa-settings code { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .app .account-page .portal-summary-card, .app .account-page .portal-section-card,
+  .app .account-page .exam-form-card { padding: 16px; }
+  .app .account-page .portal-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .app .account-page .portal-separator { display: none; }
+  .app .account-page .portal-value input, .app .account-page .portal-value textarea { width: 100%; }
+  .app .account-page .exam-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .app .account-page .profile-avatar-editor-body { flex-direction: column; align-items: stretch; }
+  .app .account-page .profile-avatar-editor-fields { min-width: 0; }
+  .app .account-page .portal-summary-meta { flex-wrap: wrap; overflow-wrap: anywhere; }
+}

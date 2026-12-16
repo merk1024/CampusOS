@@ -17,15 +17,6 @@ function MenuIcon() {
   );
 }
 
-function SearchIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="11" cy="11" r="6.5" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M16 16L21 21" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 function BellIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -106,6 +97,8 @@ function MoonIcon() {
 
 function Header({
   user,
+  pageTitle,
+  sidebarOpen,
   onLogout,
   onNavigate,
   onMenuToggle,
@@ -129,6 +122,7 @@ function Header({
     if (!showUserMenu) {
       return undefined;
     }
+    userMenuRef.current?.querySelector('[role="menuitem"]')?.focus();
 
     const handlePointerDown = (event) => {
       if (userMenuRef.current && !userMenuRef.current.contains(event.target)) {
@@ -139,6 +133,16 @@ function Header({
     const handleEscape = (event) => {
       if (event.key === 'Escape') {
         setShowUserMenu(false);
+        userMenuRef.current?.querySelector('[aria-haspopup="menu"]')?.focus();
+      }
+      if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+        const items = [...(userMenuRef.current?.querySelectorAll('[role="menuitem"]') || [])];
+        if (!items.length || !userMenuRef.current?.contains(document.activeElement)) return;
+        event.preventDefault();
+        const index = items.indexOf(document.activeElement);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+          : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+        items[next].focus();
       }
     };
 
@@ -168,24 +172,19 @@ function Header({
   return (
     <header className="header">
       <div className="header-left">
-        <button type="button" className="menu-btn" onClick={onMenuToggle} aria-label={copy.openNavigation}>
+        <button type="button" className="menu-btn" onClick={onMenuToggle} aria-label={copy.openNavigation}
+          aria-controls="campusos-navigation" aria-expanded={sidebarOpen}>
           <MenuIcon />
         </button>
         <button type="button" className="logo" onClick={() => handleNavigate('dashboard')} aria-label={copy.openDashboard}>
           <span className="logo-media">
             <img src={activeBrandLogo} alt="CampusOS" className="logo-image" />
           </span>
-          <span className="logo-chip">{copy.portal}</span>
         </button>
       </div>
 
       <div className="header-center">
-        <div className="search-box">
-          <span className="search-icon">
-            <SearchIcon />
-          </span>
-          <input type="text" placeholder={copy.searchPlaceholder} aria-label={copy.searchLabel} />
-        </div>
+        <span className="header-page-title">{pageTitle}</span>
       </div>
 
       <div className="header-right">
@@ -219,9 +218,6 @@ function Header({
             <InstallIcon />
           </button>
         )}
-        <button type="button" className="icon-btn" onClick={() => handleNavigate('settings')} aria-label={copy.openSettings} title={copy.settings}>
-          <SettingsIcon />
-        </button>
 
         <div className="user-menu-wrapper" ref={userMenuRef}>
           <button type="button" className="user-btn" onClick={() => setShowUserMenu((value) => !value)} aria-expanded={showUserMenu} aria-haspopup="menu" aria-label={copy.openUserMenu}>
@@ -235,7 +231,7 @@ function Header({
           {showUserMenu && (
             <div className="user-dropdown" role="menu">
               <button type="button" className="dropdown-item" role="menuitem" onClick={() => handleNavigate('profile')}>{copy.profile}</button>
-              <button type="button" className="dropdown-item" role="menuitem" onClick={() => handleNavigate('settings')}>{copy.settings}</button>
+              <button type="button" className="dropdown-item" role="menuitem" onClick={() => handleNavigate('settings')}><SettingsIcon />{copy.settings}</button>
               <div className="dropdown-divider"></div>
               <button type="button" className="dropdown-item" role="menuitem" onClick={handleLogoutClick}>{copy.logout}</button>
             </div>

@@ -53,7 +53,8 @@ test('rejected credentials and invalid input create bounded audit events without
     const event = await db.get('SELECT * FROM system_audit_log ORDER BY id DESC LIMIT 1');
     assert.equal(event.action, 'login-failed');
     assert.equal(event.entity_type, 'auth');
-    assert.equal(event.changed_by, null);
+    // An unknown account has no target; a known account stays the alert grouping key.
+    assert.equal(event.changed_by, item.body.login === 'audit@example.test' && item.status === 401 ? 1 : null);
     assert.equal(event.request_id, 'login-audit-probe');
     assert.deepEqual(Object.keys(JSON.parse(event.details)).sort(), ['loginIp', 'reason']);
     assert.equal(JSON.parse(event.details).reason, item.reason);
@@ -65,7 +66,7 @@ test('rejected credentials and invalid input create bounded audit events without
   const event = await db.get('SELECT * FROM system_audit_log ORDER BY id DESC LIMIT 1');
   assert.equal(event.action, 'login-failed');
   assert.equal(JSON.parse(event.details).reason, 'account_disabled');
-  assert.equal(event.changed_by, null);
+  assert.equal(event.changed_by, 1);
   await db.run('UPDATE users SET is_active = 1');
   assert.equal((await login({ login: 'audit@example.test', password })).status, 200);
 });

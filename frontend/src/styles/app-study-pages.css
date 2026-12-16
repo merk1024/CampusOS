@@ -1,0 +1,60 @@
+/* Academic pages share a quiet hierarchy without changing editor behavior. */
+.academic-page { max-width: 1280px; margin: 0 auto; }
+.academic-page .page-header { align-items: center; margin-bottom: 24px; gap: 20px; }
+.academic-page .page-header h1 { font-size: clamp(1.5rem, 3vw, 2rem); letter-spacing: -.03em; }
+.academic-page .page-header p { font-size: .85rem; color: var(--text-muted); margin-top: 6px; }
+.academic-page .management-summary-grid, .academic-page .exam-dashboard-grid { display: flex; flex-wrap: wrap; gap: 10px 24px; padding: 14px 0; margin: 0 0 20px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.academic-page .management-summary-card { display: flex; flex-direction: row; align-items: baseline; gap: 10px; padding: 0; background: none; border: 0; box-shadow: none; border-radius: 0; }
+.academic-page .management-summary-label { font-size: .75rem; color: var(--text-muted); }
+.academic-page .management-summary-card strong { font-size: 1rem; color: var(--text); margin: 0; }
+.academic-page .management-toolbar { background: var(--surface); border: 1px solid var(--border); box-shadow: none; border-radius: 10px; padding: 14px; gap: 16px; align-items: stretch; }
+.assignments-page .management-toolbar, .exams-page .management-toolbar { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.academic-page .management-search { min-width: min(260px, 100%); flex: 1; }
+.academic-page .management-search input { min-height: 44px; border: 1px solid var(--border); border-radius: 7px; background: var(--input-bg); color: var(--text); font-size: .85rem; }
+.academic-page .management-filter-chip { min-height: 44px; border-radius: 7px; font-size: .8rem; background: transparent; box-shadow: none; }
+.academic-page .management-filter-chip.active { background: var(--surface-soft-hover); color: var(--accent-hover); border-color: var(--accent); }
+.academic-page .btn-primary, .academic-page .btn-secondary { min-height: 44px; border-radius: 7px; font-size: .85rem; box-shadow: none; }
+.academic-page button:hover, .academic-page .assignment-card:hover, .academic-page .exam-card:hover { transform: none; }
+.academic-page .assignments-list, .academic-page .exam-list { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.academic-page .assignment-card, .academic-page .exam-card { border: 1px solid var(--border); border-radius: 10px; padding: 22px; box-shadow: none; background: var(--surface); }
+.academic-page .assignment-header h3, .academic-page .exam-card-header h3 { font-size: 1.05rem; font-weight: 600; }
+.academic-page .assignment-status { font-size: .7rem; text-transform: none; padding: 5px 9px; border-radius: 5px; }
+.academic-page .assignment-meta { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-top: 16px; }
+.academic-page .meta-item strong { font-size: .72rem; color: var(--text-muted); font-weight: 500; }
+.academic-page .meta-item span { font-size: .85rem; }
+.academic-page .exam-meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: .85rem; }
+.academic-page .exam-meta-grid strong { font-weight: 500; color: var(--text-muted); }
+.academic-page .exam-card-header p { font-size: .8rem; }
+.academic-details { border-top: 1px solid var(--border); margin-top: 16px; font-size: .85rem; }
+.academic-details > summary { min-height: 44px; padding: 12px 0; color: var(--text-muted); cursor: pointer; font-weight: 500; }
+.academic-details > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.academic-details > p { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; color: var(--text-light); }
+.academic-group-filter { display: flex; align-items: center; gap: 10px; font-size: .8rem; color: var(--text-muted); }
+.academic-group-filter select { min-height: 44px; max-width: 100%; padding: 8px 12px; background: var(--input-bg); color: var(--text); border: 1px solid var(--border); border-radius: 7px; font: inherit; }
+.academic-page .schedule-admin-card, .academic-page .schedule-batch-toolbar { box-shadow: none; border: 1px solid var(--border); border-radius: 8px; }
+.academic-page .schedule-admin-card strong { font-size: 1.1rem; }
+.academic-page .schedule-group-toolbar { margin-top: 16px; }
+.academic-page .schedule-group-hint { font-size: .78rem; }
+.academic-page .schedule-mobile-day, .academic-page .schedule-container { box-shadow: none; }
+.academic-page .schedule-bulk-tools { margin-bottom: 16px; }
+@media (max-width: 600px) {
+  .academic-page .page-header { align-items: stretch; flex-direction: column; gap: 12px; }
+  .academic-page .management-toolbar { flex-direction: column; align-items: stretch; }
+  .academic-page .management-search, .academic-page .management-filters { width: 100%; }
+  .academic-page .management-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .academic-page .management-summary-grid, .academic-page .exam-dashboard-grid { gap: 10px 18px; }
+  .academic-page .assignment-card, .academic-page .exam-card { padding: 16px; }
+  .academic-page .assignment-header { flex-direction: column; gap: 10px; }
+  .academic-page .assignment-meta, .academic-page .exam-meta-grid { grid-template-columns: 1fr; gap: 10px; }
+  .academic-page .exam-card-header { flex-direction: column; }
+  .academic-page .exam-card-actions { display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; }
+  .academic-group-filter { width: 100%; }
+  .academic-group-filter select { flex: 1; min-width: 0; }
+  .academic-page .schedule-batch-toolbar { align-items: stretch; flex-direction: column; }
+  .academic-page .schedule-batch-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+}
+.course-context-link, .schedule-course-link { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
+.course-context-link { display: inline-flex; align-items: center; min-height: 44px; padding: 4px 8px; color: var(--accent-hover); font-size: .85rem; overflow-wrap: anywhere; }
+.assignment-course-context { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.schedule-mobile-edit-row > button.schedule-mobile-strip { width: 100%; }
+.schedule-course-link:focus-visible, .course-context-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -13,9 +13,11 @@ const Messages = lazy(() => import('../components/Messages'));
 const Profile = lazy(() => import('../components/Profile'));
 const Schedule = lazy(() => import('../components/Schedule'));
 const Settings = lazy(() => import('../components/Settings'));
+const SecurityCenter = lazy(() => import('../components/SecurityCenter'));
 
 export function renderActivePage({
   resolvedActivePage,
+  courseId,
   user,
   locale,
   language,
@@ -30,18 +32,20 @@ export function renderActivePage({
   lastWorkspacePage
 }) {
   switch (resolvedActivePage) {
+    case 'security':
+      return <SecurityCenter user={user} language={language} locale={locale} />;
     case 'dashboard':
       return <Dashboard user={user} onNavigate={onNavigate} locale={locale} language={language} />;
     case 'courses':
-      return <CoursesPage user={user} language={language} locale={locale} />;
+      return <CoursesPage user={user} language={language} courseId={courseId} onNavigate={onNavigate} />;
     case 'schedule':
-      return <Schedule user={user} language={language} />;
+      return <Schedule user={user} language={language} onNavigate={onNavigate} />;
     case 'exams':
       return <Exams user={user} language={language} locale={locale} />;
     case 'grades':
       return <Grades user={user} language={language} locale={locale} />;
     case 'assignments':
-      return <Assignments user={user} language={language} locale={locale} />;
+      return <Assignments user={user} language={language} locale={locale} courseId={courseId} onNavigate={onNavigate} />;
     case 'attendance':
       return <AttendancePage user={user} language={language} locale={locale} />;
     case 'messages':

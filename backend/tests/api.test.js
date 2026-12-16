@@ -113,6 +113,93 @@ test.after(async () => {
   }
 });
 
+test('security audit is admin-only, validates filters and redacts technical details', async () => {
+  const admin = await login('admin@alatoo.edu.kg', process.env.SEED_ADMIN_PASSWORD);
+  for (const account of ['teacher@alatoo.edu.kg', '240141052']) {
+    const session = await login(account, account.includes('@') ? process.env.SEED_TEACHER_PASSWORD : process.env.SEED_STUDENT_PASSWORD);
+    assert.equal((await request('/api/ops/security-audit', { headers: authHeaders(session.token) })).response.status, 403);
+  }
+  await db.run('INSERT INTO system_audit_log (entity_type, action, summary, details, changed_by, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ['security', 'test-filter', 'Security audit fixture', '{"token":"do-not-return"}', admin.user.id, '2026-10-18 12:00:00']);
+  const filtered = await request('/api/ops/security-audit?action=test-filter&q=admin%40alatoo.edu.kg&from=2026-10-18&to=2026-10-18', { headers: authHeaders(admin.token) });
+  assert.equal(filtered.response.status, 200);
+  assert.equal(filtered.body.entries.length, 1);
+  assert.equal(filtered.body.entries[0].summary, 'Security audit fixture');
+  assert.equal(filtered.body.entries[0].occurredAt, '2026-10-18T12:00:00Z');
+  assert.ok(!JSON.stringify(filtered.body).includes('do-not-return'));
+  const rejected = await request('/api/auth/login', {
+    method: 'POST', body: JSON.stringify({ login: 'admin@alatoo.edu.kg', password: 'NeverLogThisPassword!' })
+  });
+  assert.equal(rejected.response.status, 401);
+  const failures = await request('/api/ops/security-audit?action=login-failed&q=admin%40alatoo.edu.kg', { headers: authHeaders(admin.token) });
+  assert.equal(failures.response.status, 200);
+  assert.ok(failures.body.entries.length > 0);
+  assert.ok(!JSON.stringify(failures.body).includes('NeverLogThisPassword!'));
+  const page = await request('/api/ops/security-audit?limit=1', { headers: authHeaders(admin.token) });
+  assert.equal(page.body.entries.length, 1);
+  assert.equal(page.body.hasMore, true);
+  for (const query of ['source=unknown', 'from=2026-02-30', 'offset=-1', 'limit=101']) {
+    assert.equal((await request('/api/ops/security-audit?' + query, { headers: authHeaders(admin.token) })).response.status, 400);
+  }
+  for (const source of ['grades', 'attendance']) {
+    const result = await request('/api/ops/security-audit?source=' + source, { headers: authHeaders(admin.token) });
+    assert.equal(result.response.status, 200);
+    assert.ok(result.body.entries.length > 0);
+    assert.ok(Object.hasOwn(result.body.entries[0], 'previousValue'));
+  }
+});
+
+test('security alerts detect recent bursts without mixing users or exposing secrets', async () => {
+  const admin = await login('admin@alatoo.edu.kg', process.env.SEED_ADMIN_PASSWORD);
+  const teacher = await db.get('SELECT id FROM users WHERE email = ?', ['teacher@alatoo.edu.kg']);
+  const student = await db.get('SELECT id FROM users WHERE student_id = ?', ['240141052']);
+  const recent = new Date(Date.now() - 60000).toISOString().replace('T', ' ').replace('Z', '');
+  const old = new Date(Date.now() - 20 * 60000).toISOString().replace('T', ' ').replace('Z', '');
+  const future = new Date(Date.now() + 20 * 60000).toISOString().replace('T', ' ').replace('Z', '');
+  const insert = async (actor, action, count, time) => {
+    for (let i = 0; i < count; i++) await db.run(
+      'INSERT INTO system_audit_log (entity_type, action, summary, details, changed_by, created_at, request_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      ['security', action, 'Test burst', '{"password":"never-expose"}', actor, time, 'burst-request']);
+  };
+  await insert(teacher.id, 'login-failed', 5, recent);
+  await insert(student.id, 'login-failed', 4, recent);
+  await insert(student.id, 'login-failed', 10, old);
+  await insert(student.id, 'login-failed', 10, future);
+  await insert(teacher.id, 'access-denied', 10, recent);
+  await insert(teacher.id, 'mfa-failed', 5, recent);
+  await insert(null, 'login-failed', 5, recent);
+  const response = await request('/api/ops/security-audit?action=nonexistent', { headers: authHeaders(admin.token) });
+  assert.equal(response.response.status, 200);
+  assert.equal(response.body.entries.length, 0);
+  assert.ok(Array.isArray(response.body.alerts));
+  const alerts = response.body.alerts;
+  assert.equal(alerts.filter(a => a.actorId === teacher.id).length, 3);
+  assert.equal(alerts.find(a => a.actorId === teacher.id && a.rule === 'failed-mfa').count, 5);
+  assert.ok(!alerts.some(a => a.actorId === student.id));
+  const failed = alerts.find(a => a.actorId === teacher.id && a.rule === 'failed-logins');
+  assert.equal(failed.count, 5);
+  assert.equal(failed.threshold, 5);
+  assert.equal(failed.windowMinutes, 10);
+  assert.equal(failed.requestId, 'burst-request');
+  assert.ok(alerts.some(a => a.scope === 'anonymous-aggregate' && a.actorId === null));
+  assert.ok(!JSON.stringify(alerts).includes('never-expose'));
+  assert.equal((await db.get('SELECT is_active FROM users WHERE id = ?', [teacher.id])).is_active, 1);
+  await db.run("DELETE FROM system_audit_log WHERE summary = 'Test burst'");
+});
+
+test('audit integrity verification is administrator-only and has distinct initialization status', async () => {
+  for (const [account, password] of [['admin@alatoo.edu.kg', process.env.SEED_ADMIN_PASSWORD], ['teacher@alatoo.edu.kg', process.env.SEED_TEACHER_PASSWORD], ['240141052', process.env.SEED_STUDENT_PASSWORD]]) {
+    const session = await login(account, password);
+    const result = await request('/api/ops/audit-integrity/verify', { method: 'POST', headers: authHeaders(session.token), body: '{}' });
+    assert.equal(result.response.status, account.startsWith('admin') ? 200 : 403);
+    if (result.response.status === 200) {
+      assert.equal(result.body.status, 'not-initialized');
+      assert.equal(result.body.checkpoint, undefined);
+      assert.equal(result.response.headers.get('cache-control'), 'no-store');
+    }
+  }
+});
+
 test('GET / returns CampusOS service metadata', async () => {
   const { response, body } = await request('/');
 
@@ -1410,4 +1497,155 @@ test('password changes revoke bearer and cookie sessions and require a fresh log
 
 test('audit remediation enforces permissions, session revocation and atomic writes', async () => {
   await require('./helpers/auditRemediation')({ request, login, db, authHeaders });
+});
+
+test('schedule rejects double-booked audiences, rooms and teachers but allows joint lectures', async () => {
+  const admin = await login('admin@alatoo.edu.kg', process.env.SEED_ADMIN_PASSWORD);
+  const headers = authHeaders(admin.token);
+  const { body: courseBody } = await request('/api/courses', { headers });
+  const courses = courseBody.courses.filter(course => course.teacher_id);
+  const first = courses.find(course => courses.some(other => other.id !== course.id
+    && Number(other.teacher_id) === Number(course.teacher_id)));
+  const otherTeacher = courses.find(course => Number(course.teacher_id) !== Number(first.teacher_id));
+  const sameTeacher = courses.find(course => course.id !== first.id && Number(course.teacher_id) === Number(first.teacher_id));
+  assert.ok(first && otherTeacher && sameTeacher, 'seed must contain a teacher with two courses and another teacher');
+  const slot = { day: 'Saturday', time_slot: '19:00-19:40' };
+  const post = body => request('/api/schedule', { method: 'POST', headers, body: JSON.stringify({ ...slot, ...body }) });
+
+  const created = await post({ group_name: 'CONFLICT-A', course_id: first.id, room: 'R-901' });
+  assert.equal(created.response.status, 201);
+
+  const sameGroup = await post({ group_name: 'CONFLICT-A', course_id: otherTeacher.id, room: 'R-902' });
+  assert.equal(sameGroup.response.status, 409);
+  assert.equal(sameGroup.body.conflict.type, 'audience');
+
+  const sameRoom = await post({ group_name: 'CONFLICT-B', course_id: otherTeacher.id, room: 'r-901 ' });
+  assert.equal(sameRoom.response.status, 409);
+  assert.equal(sameRoom.body.conflict.type, 'room');
+
+  const busyTeacher = await post({ group_name: 'CONFLICT-C', course_id: sameTeacher.id, room: 'R-903' });
+  assert.equal(busyTeacher.response.status, 409);
+  assert.equal(busyTeacher.body.conflict.type, 'teacher');
+
+  const jointLecture = await post({ group_name: 'CONFLICT-D', course_id: first.id, room: 'R-901' });
+  assert.equal(jointLecture.response.status, 201);
+
+  const moveOntoBusyRoom = await post({ group_name: 'CONFLICT-E', course_id: otherTeacher.id, room: 'R-904' });
+  assert.equal(moveOntoBusyRoom.response.status, 201);
+  const update = await request('/api/schedule/' + moveOntoBusyRoom.body.schedule.id, {
+    method: 'PUT', headers,
+    body: JSON.stringify({ ...slot, group_name: 'CONFLICT-E', course_id: otherTeacher.id, room: 'R-901' })
+  });
+  assert.equal(update.response.status, 409);
+  const keepOwnSlot = await request('/api/schedule/' + created.body.schedule.id, {
+    method: 'PUT', headers,
+    body: JSON.stringify({ ...slot, group_name: 'CONFLICT-A', course_id: first.id, room: 'R-901' })
+  });
+  assert.equal(keepOwnSlot.response.status, 200);
+
+  const missingDay = await request('/api/schedule', {
+    method: 'POST', headers, body: JSON.stringify({ time_slot: '19:00-19:40', group_name: 'CONFLICT-F', course_id: first.id })
+  });
+  assert.equal(missingDay.response.status, 400);
+
+  for (const id of [created.body.schedule.id, jointLecture.body.schedule.id, moveOntoBusyRoom.body.schedule.id]) {
+    await request('/api/schedule/' + id, { method: 'DELETE', headers });
+  }
+});
+
+test('student self-enrollment is audited and cannot erase a course that already has grades', async () => {
+  const student = await login('240141052', process.env.SEED_STUDENT_PASSWORD);
+  const admin = await login('admin@alatoo.edu.kg', process.env.SEED_ADMIN_PASSWORD);
+  const headers = authHeaders(student.token);
+  const graded = await db.get(
+    `SELECT e.course_id FROM grades g JOIN exams e ON e.id = g.exam_id
+     WHERE g.student_id = ? AND e.course_id IS NOT NULL LIMIT 1`, ['240141052']
+  );
+  assert.ok(graded, 'seed must contain a graded course for the demo student');
+  const blocked = await request(`/api/courses/${graded.course_id}/enroll`, { method: 'DELETE', headers });
+  assert.equal(blocked.response.status, 409);
+
+  const created = await request('/api/courses', {
+    method: 'POST', headers: authHeaders(admin.token),
+    body: JSON.stringify({ code: 'ENR901', name: 'Enrollment audit test', credits: 3 })
+  });
+  assert.ok([200, 201].includes(created.response.status), JSON.stringify(created.body));
+  const courseId = created.body.course.id;
+  assert.equal((await request(`/api/courses/${courseId}/enroll`, { method: 'POST', headers })).response.status, 200);
+  assert.equal((await request(`/api/courses/${courseId}/enroll`, { method: 'DELETE', headers })).response.status, 200);
+  assert.equal((await request(`/api/courses/${courseId}/enroll`, { method: 'DELETE', headers })).response.status, 404);
+  const audit = await db.all(
+    "SELECT action FROM system_audit_log WHERE entity_type = 'enrollment' AND entity_id = ? ORDER BY id",
+    [`${courseId}:${student.user.id}`]
+  );
+  assert.deepEqual(audit.map(row => row.action), ['self-enroll', 'self-unenroll']);
+});
+
+test('untrusted request ids are replaced before they reach audit logs', async () => {
+  const unsafe = await request('/health', { headers: { 'X-Request-Id': 'evil id <script>' } });
+  assert.notEqual(unsafe.response.headers.get('x-request-id'), 'evil id <script>');
+  assert.match(unsafe.response.headers.get('x-request-id'), /^[0-9a-f-]{36}$/);
+  const proxied = await request('/health', { headers: { 'X-Request-Id': 'render-abc.123' } });
+  assert.equal(proxied.response.headers.get('x-request-id'), 'render-abc.123');
+});
+
+test('course topics and materials are stored on the server with access control', async () => {
+  const admin = await login('admin@alatoo.edu.kg', process.env.SEED_ADMIN_PASSWORD);
+  const owner = await login('teacher@alatoo.edu.kg', process.env.SEED_TEACHER_PASSWORD);
+  const student = await login('240141052', process.env.SEED_STUDENT_PASSWORD);
+  const course = await db.get(
+    `SELECT c.id FROM courses c JOIN users u ON u.id = c.teacher_id
+     WHERE u.email = 'teacher@alatoo.edu.kg' LIMIT 1`
+  );
+  const otherCourse = await db.get(
+    `SELECT c.id FROM courses c JOIN users u ON u.id = c.teacher_id
+     WHERE u.email <> 'teacher@alatoo.edu.kg' LIMIT 1`
+  );
+  assert.ok(course && otherCourse);
+  const route = `/api/courses/${course.id}/content`;
+  const content = {
+    topics: [{ id: 'T-1', week: 1, title: 'Introduction', desc: 'Course goals' }],
+    materials: [{ id: 'M-1', title: 'Syllabus', type: 'link', url: 'https://alatoo.edu.kg/syllabus', size: '', date: '2026-12-16' }]
+  };
+
+  const empty = await request(route, { headers: authHeaders(owner.token) });
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.body.canEdit, true);
+
+  const saved = await request(route, { method: 'PUT', headers: authHeaders(owner.token), body: JSON.stringify(content) });
+  assert.equal(saved.response.status, 200, JSON.stringify(saved.body));
+  assert.equal(saved.body.materials[0].url, 'https://alatoo.edu.kg/syllabus');
+
+  const notOwner = await request(`/api/courses/${otherCourse.id}/content`, {
+    method: 'PUT', headers: authHeaders(owner.token), body: JSON.stringify(content)
+  });
+  assert.equal(notOwner.response.status, 403);
+  assert.equal((await request(route, { method: 'PUT', headers: authHeaders(student.token), body: JSON.stringify(content) })).response.status, 403);
+
+  const unsafeUrl = await request(route, {
+    method: 'PUT', headers: authHeaders(owner.token),
+    body: JSON.stringify({ ...content, materials: [{ ...content.materials[0], url: 'javascript:alert(1)' }] })
+  });
+  assert.equal(unsafeUrl.response.status, 400);
+  const badWeek = await request(route, {
+    method: 'PUT', headers: authHeaders(owner.token),
+    body: JSON.stringify({ ...content, topics: [{ ...content.topics[0], week: 99 }] })
+  });
+  assert.equal(badWeek.response.status, 400);
+
+  const studentUser = await db.get("SELECT id FROM users WHERE student_id = '240141052'");
+  await db.run('DELETE FROM course_enrollments WHERE course_id = ? AND student_id = ?', [course.id, studentUser.id]);
+  assert.equal((await request(route, { headers: authHeaders(student.token) })).response.status, 403);
+  await db.run('INSERT INTO course_enrollments (course_id, student_id) VALUES (?, ?)', [course.id, studentUser.id]);
+  const visible = await request(route, { headers: authHeaders(student.token) });
+  assert.equal(visible.response.status, 200);
+  assert.equal(visible.body.canEdit, false);
+  assert.deepEqual(visible.body.topics, content.topics);
+
+  const adminView = await request(route, { headers: authHeaders(admin.token) });
+  assert.equal(adminView.body.canEdit, true);
+  const audit = await db.get(
+    "SELECT action FROM system_audit_log WHERE entity_type = 'course-content' AND entity_id = ?", [String(course.id)]
+  );
+  assert.equal(audit.action, 'create');
 });

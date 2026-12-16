@@ -3,6 +3,8 @@ import './CoursesPage.css';
 import { api } from './api';
 import EmptyState from './components/EmptyState';
 import StatusBanner from './components/StatusBanner';
+import CourseLink from './components/CourseLink';
+import { normalizeCourseId } from './appShell/pageRoutes';
 import { canManageAcademicRecords, hasAdminAccess, isStudentAccount } from './roles';
 
 const COURSE_DETAILS_KEY = 'course_details_v2';
@@ -347,6 +349,14 @@ const replaceCourse = (courses, nextCourse) => {
   const copy = [...courses];
   copy[existingIndex] = nextCourse;
   return copy;
+};
+
+const isSafeHttpUrl = (value) => {
+  try {
+    return ['http:', 'https:'].includes(new URL(String(value || '')).protocol);
+  } catch {
+    return false;
+  }
 };
 
 const persistCourseContent = (course) => {
@@ -944,7 +954,7 @@ function Card({ course, enrolled, progress, isStudent, onOpen, onEnroll, onUnenr
 
       <div className="cv-card-body">
         {isStudent && <div className="cv-card-code">{course.code}</div>}
-        <div className="cv-card-name">{course.name}</div>
+        <button type="button" className="cv-card-name" onClick={event => { event.stopPropagation(); onOpen(); }}>{course.name}</button>
         <div className="cv-card-desc">{course.description}</div>
       </div>
 
@@ -976,7 +986,7 @@ function Card({ course, enrolled, progress, isStudent, onOpen, onEnroll, onUnenr
   );
 }
 
-function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onCourseChange, language = 'English' }) {
+function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onCourseChange, onNavigate, linkedCourseId, language = 'English' }) {
   const baseCopy = (COURSES_COPY[language] || COURSES_COPY.English).detail;
   const copy = {
     ...baseCopy,
@@ -1008,6 +1018,12 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
   const [currentCourse, setCurrentCourse] = useState(course);
 
   const canEdit = userRole === 'admin' || userRole === 'teacher';
+  // Topics and materials of a server course live in the API; local-only cards keep the browser copy.
+  const serverContentId = linkedCourseId || '';
+  const [contentState, setContentState] = useState(serverContentId ? 'loading' : 'local');
+  const [contentNotice, setContentNotice] = useState('');
+  const [serverCanEdit, setServerCanEdit] = useState(false);
+  const canEditContent = serverContentId ? serverCanEdit : canEdit;
   const materialIcons = { pdf: 'PDF', video: 'VID', pptx: 'PPT', link: 'URL', docx: 'DOC', other: 'FILE' };
 
   const syncCourse = (nextCourse) => {
@@ -1024,6 +1040,61 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
       teacher_id: normalizeTeacherId(hydrated.teacher_id)
     });
     onCourseChange?.(hydrated);
+  };
+
+  useEffect(() => {
+    if (!serverContentId) return undefined;
+    let cancelled = false;
+    const localTopics = Array.isArray(course.topics) ? course.topics : [];
+    const localMaterials = Array.isArray(course.materials) ? course.materials : [];
+
+    (async () => {
+      try {
+        let content = await api.getCourseContent(serverContentId);
+        const serverEmpty = !content.topics.length && !content.materials.length;
+        const hasLocalDraft = localTopics.length > 0 || localMaterials.length > 0;
+        let notice = '';
+        if (serverEmpty && hasLocalDraft && content.canEdit) {
+          // One-time upload of notes that earlier versions kept only in this browser.
+          content = await api.saveCourseContent(serverContentId, { topics: localTopics, materials: localMaterials });
+          notice = language === 'Kyrgyz'
+            ? 'Бул браузердеги темалар жана материалдар серверге жүктөлдү.'
+            : 'Topics and materials saved in this browser were uploaded to the server.';
+        }
+        if (cancelled) return;
+        const hydrated = enhanceCourse({ ...course, topics: content.topics, materials: content.materials }, language);
+        persistCourseContent(hydrated);
+        setCurrentCourse((current) => ({ ...current, topics: hydrated.topics, materials: hydrated.materials }));
+        setServerCanEdit(Boolean(content.canEdit));
+        setContentNotice(notice);
+        setContentState('server');
+      } catch (error) {
+        if (cancelled) return;
+        setServerCanEdit(false);
+        setContentNotice(error.message || 'Course content could not be loaded');
+        setContentState('error');
+      }
+    })();
+
+    return () => { cancelled = true; };
+  // Load once per opened course; the parent remounts Detail for another course or user.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverContentId]);
+
+  const saveContent = async ({ topics = currentCourse.topics, materials = currentCourse.materials }) => {
+    if (!serverContentId) {
+      syncCourse({ ...currentCourse, topics, materials });
+      return true;
+    }
+    try {
+      const saved = await api.saveCourseContent(serverContentId, { topics, materials });
+      syncCourse({ ...currentCourse, topics: saved.topics, materials: saved.materials });
+      setContentNotice('');
+      return true;
+    } catch (error) {
+      window.alert(error.message || 'Failed to save course content');
+      return false;
+    }
   };
 
   const saveCourseMeta = async (event) => {
@@ -1100,11 +1171,10 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
     setProgress({ pct, done });
   };
 
-  const addTopic = (event) => {
+  const addTopic = async (event) => {
     event.preventDefault();
 
-    syncCourse({
-      ...currentCourse,
+    const saved = await saveContent({
       topics: [
         ...currentCourse.topics,
         {
@@ -1115,23 +1185,22 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
         }
       ]
     });
+    if (!saved) return;
 
     setTopic({ week: 1, title: '', desc: '' });
     setShowTopicForm(false);
   };
 
   const deleteTopic = (topicId) => {
-    syncCourse({
-      ...currentCourse,
+    saveContent({
       topics: currentCourse.topics.filter((item) => item.id !== topicId)
     });
   };
 
-  const addMaterial = (event) => {
+  const addMaterial = async (event) => {
     event.preventDefault();
 
-    syncCourse({
-      ...currentCourse,
+    const saved = await saveContent({
       materials: [
         ...currentCourse.materials,
         {
@@ -1144,14 +1213,14 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
         }
       ]
     });
+    if (!saved) return;
 
     setMaterial({ title: '', type: 'pdf', url: '', size: '' });
     setShowMaterialForm(false);
   };
 
   const deleteMaterial = (materialId) => {
-    syncCourse({
-      ...currentCourse,
+    saveContent({
       materials: currentCourse.materials.filter((item) => item.id !== materialId)
     });
   };
@@ -1205,6 +1274,9 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
             <span className="cd-tab-count">{value === 'syllabus' ? currentCourse.topics.length : currentCourse.materials.length}</span>
           </button>
         ))}
+        {linkedCourseId && <CourseLink page="assignments" courseId={linkedCourseId} onNavigate={onNavigate} className="course-context-link">
+          {language === 'Kyrgyz' ? 'Курстун тапшырмалары' : 'Course assignments'}
+        </CourseLink>}
 
         {userRole === 'student' && (
           <div className="cd-progress-bar-wrap">
@@ -1214,6 +1286,8 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
       </div>
 
       <div className="cd-body">
+        {contentState === 'loading' && <StatusBanner tone="info" message={language === 'Kyrgyz' ? 'Курстун мазмуну жүктөлүүдө...' : 'Loading course content...'} />}
+        {contentNotice && <StatusBanner tone={contentState === 'error' ? 'error' : 'success'} message={contentNotice} />}
         {canEdit && showCourseForm && (
           <form className="cd-inline-form" onSubmit={saveCourseMeta}>
             <div className="cd-form-grid">
@@ -1264,7 +1338,7 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
           <div>
             {userRole === 'student' && <div className="cd-hint">{copy.hint}</div>}
 
-            {canEdit && (
+            {canEditContent && (
               <button className="cd-add-btn" onClick={() => setShowTopicForm((value) => !value)}>
                 {showTopicForm ? copy.cancel : copy.addTopic}
               </button>
@@ -1314,7 +1388,7 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
                         <div className="cd-topic-title">{item.title}</div>
                         {item.desc && <div className="cd-topic-desc">{item.desc}</div>}
                       </div>
-                      {canEdit && (
+                      {canEditContent && (
                         <button
                           className="cd-row-del"
                           onClick={(event) => {
@@ -1335,7 +1409,7 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
 
         {tab === 'materials' && (
           <div>
-            {canEdit && (
+            {canEditContent && (
               <button className="cd-add-btn" onClick={() => setShowMaterialForm((value) => !value)}>
                 {showMaterialForm ? copy.cancel : copy.addMaterial}
               </button>
@@ -1387,8 +1461,8 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
                   <div className="cd-mat-title">{item.title}</div>
                   <div className="cd-mat-info">{item.size} - {item.date}</div>
                   <div className="cd-mat-actions">
-                    {item.url ? <a href={item.url} target="_blank" rel="noreferrer">{copy.open}</a> : <span>{copy.localNote}</span>}
-                    {canEdit && <button onClick={() => deleteMaterial(item.id)}>{copy.remove}</button>}
+                    {isSafeHttpUrl(item.url) ? <a href={item.url} target="_blank" rel="noopener noreferrer">{copy.open}</a> : <span>{copy.localNote}</span>}
+                    {canEditContent && <button onClick={() => deleteMaterial(item.id)}>{copy.remove}</button>}
                   </div>
                 </div>
               ))}
@@ -1400,7 +1474,7 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
   );
 }
 
-export default function CoursesPage({ user, language = 'English' }) {
+export default function CoursesPage({ user, language = 'English', courseId, onNavigate }) {
   const courseCopy = COURSES_COPY[language] || COURSES_COPY.English;
   const mainCopy = {
     ...courseCopy.main,
@@ -1419,7 +1493,8 @@ export default function CoursesPage({ user, language = 'English' }) {
   const [enrolled, setEnrolled] = useState([]);
   const [teacherOptions, setTeacherOptions] = useState([]);
   const [listView, setListView] = useState('catalog');
-  const [detailId, setDetailId] = useState(null);
+  const [localDetailId, setLocalDetailId] = useState(null);
+  const [serverCatalog, setServerCatalog] = useState(false);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -1443,6 +1518,7 @@ export default function CoursesPage({ user, language = 'English' }) {
       const response = await api.getCourses();
       const hydrated = (response?.courses || []).map((course) => enhanceCourse(course, language));
       setCourses(hydrated);
+      setServerCatalog(true);
       db.courses.save(hydrated);
       setStatusBanner((current) => (
         current.tone === 'info'
@@ -1455,6 +1531,7 @@ export default function CoursesPage({ user, language = 'English' }) {
       db.init();
       const fallback = db.courses.all().map((course) => enhanceCourse(course, language));
       setCourses(fallback);
+      setServerCatalog(false);
       setStatusBanner({
         tone: 'info',
         title: mainCopy.offlineTitle,
@@ -1529,10 +1606,24 @@ export default function CoursesPage({ user, language = 'English' }) {
   }, [isAdmin]);
 
   useEffect(() => {
-    if (detailId && !courses.some((course) => course.id === detailId)) {
-      setDetailId(null);
+    if (localDetailId && !courses.some((course) => course.id === localDetailId)) {
+      setLocalDetailId(null);
     }
-  }, [courses, detailId]);
+  }, [courses, localDetailId]);
+
+  const openCourse = ({ id, localOnly }) => {
+    if (serverCatalog && !localOnly && normalizeCourseId(id)) {
+      setLocalDetailId(null);
+      onNavigate('courses', { courseId: id });
+    } else {
+      setLocalDetailId(id);
+    }
+  };
+
+  const closeCourse = () => {
+    setLocalDetailId(null);
+    if (courseId) onNavigate('courses');
+  };
 
   const updateCourseInState = (nextCourse, removedId = null) => {
     if (removedId !== null) {
@@ -1615,12 +1706,13 @@ export default function CoursesPage({ user, language = 'English' }) {
       setStatusBanner({ tone: '', title: '', message: '' });
       show(mainCopy.createdToast);
       if (created?.id) {
-        setDetailId(created.id);
+        onNavigate('courses', { courseId: created.id });
       }
     } catch (error) {
       console.error('Failed to create course in API, saving locally:', error);
       const localCourse = enhanceCourse({
         id: Date.now(),
+        localOnly: true,
         ...payload,
         teacher_id: payload.teacher_id || null,
         teacher_name: isAdmin
@@ -1641,11 +1733,13 @@ export default function CoursesPage({ user, language = 'English' }) {
         message: mainCopy.savedLocallyMessage
       });
       show(mainCopy.savedLocallyToast);
-      setDetailId(localCourse.id);
+      setLocalDetailId(localCourse.id);
     }
   };
 
-  const detailCourse = courses.find((course) => course.id === detailId);
+  const detailCourse = courseId
+    ? serverCatalog && courses.find((course) => !course.localOnly && String(course.id) === courseId)
+    : courses.find((course) => course.id === localDetailId);
   const visibleCourses = (listView === 'mine' ? courses.filter((course) => enrolled.includes(course.id)) : courses)
     .filter((course) => {
       const term = search.toLowerCase();
@@ -1664,13 +1758,22 @@ export default function CoursesPage({ user, language = 'English' }) {
           userRole={user?.role}
           isAdmin={isAdmin}
           teacherOptions={teacherOptions}
-          onBack={() => setDetailId(null)}
+          onBack={closeCourse}
+          onNavigate={onNavigate}
+          linkedCourseId={serverCatalog && !detailCourse.localOnly ? normalizeCourseId(detailCourse.id) : ''}
           onCourseChange={updateCourseInState}
           language={language}
         />
         {toast && <div className={`lms-toast lms-toast-${toast.type}`}>{toast.message}</div>}
       </>
     );
+  }
+
+  if (courseId && !loading) {
+    return <EmptyState eyebrow={mainCopy.title}
+      title={language === 'Kyrgyz' ? 'Курс жеткиликсиз' : 'Course not available'}
+      description={language === 'Kyrgyz' ? 'Курс табылган жок же каталог жүктөлгөн жок.' : 'This course could not be found in the current catalog.'}
+      actionLabel={mainCopy.openCatalog} onAction={closeCourse} />;
   }
 
   return (
@@ -1787,10 +1890,10 @@ export default function CoursesPage({ user, language = 'English' }) {
         <div className="lms-controls-actions">
           {isStudent && (
             <div className="lms-tabs">
-              <button className={listView === 'catalog' ? 'lms-tab active' : 'lms-tab'} onClick={() => setListView('catalog')}>
+              <button aria-pressed={listView === 'catalog'} className={listView === 'catalog' ? 'lms-tab active' : 'lms-tab'} onClick={() => setListView('catalog')}>
                 <span>{mainCopy.all(courses.length)}</span>
               </button>
-              <button className={listView === 'mine' ? 'lms-tab active' : 'lms-tab'} onClick={() => setListView('mine')}>
+              <button aria-pressed={listView === 'mine'} className={listView === 'mine' ? 'lms-tab active' : 'lms-tab'} onClick={() => setListView('mine')}>
                 <span>{mainCopy.mine(enrolled.length)}</span>
               </button>
             </div>
@@ -1811,7 +1914,7 @@ export default function CoursesPage({ user, language = 'English' }) {
             const progress = db.progress.get(userId, course.id);
 
             return (
-              <div key={course.id} className="lms-pstrip-item" style={{ '--cc': course.color }} onClick={() => setDetailId(course.id)}>
+              <button type="button" key={course.id} className="lms-pstrip-item" style={{ '--cc': course.color }} onClick={() => openCourse(course)}>
                 <span className="lms-pstrip-icon">{course.icon}</span>
                 <div className="lms-pstrip-info">
                   <div className="lms-pstrip-name">{course.name}</div>
@@ -1820,7 +1923,7 @@ export default function CoursesPage({ user, language = 'English' }) {
                   </div>
                 </div>
                 <span className="lms-pstrip-pct" style={{ color: course.color }}>{progress.pct}%</span>
-              </div>
+              </button>
             );
           })}
         </div>
@@ -1862,7 +1965,7 @@ export default function CoursesPage({ user, language = 'English' }) {
               enrolled={enrolled.includes(course.id)}
               progress={db.progress.get(userId, course.id)}
               isStudent={isStudent}
-              onOpen={() => setDetailId(course.id)}
+              onOpen={() => openCourse(course)}
               onEnroll={() => enroll(course.id)}
               onUnenroll={() => unenroll(course.id)}
               language={language}

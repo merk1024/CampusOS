@@ -217,22 +217,22 @@ function GradesTable({ grades, totalCount, copy, locale = 'en-GB' }) {
           <tbody>
             {grades.map((grade) => (
               <tr key={grade.id}>
-                <td>
+                <td data-label={copy.subject}>
                   <div className="grade-primary-cell">
                     <strong>{grade.subject || copy.unknownSubject}</strong>
                   </div>
                 </td>
-                <td>{grade.type || copy.examFallback}</td>
-                <td>
+                <td data-label={copy.type}>{grade.type || copy.examFallback}</td>
+                <td data-label={copy.grade}>
                   <span className="grade-score" style={{ '--grade-accent': getGradeColor(grade.grade) }}>
                     {grade.grade}%
                   </span>
                 </td>
-                <td>
+                <td data-label={copy.letter}>
                   <span className="grade-letter-pill">{getLetterGrade(grade.grade)}</span>
                 </td>
-                <td>{formatDate(grade.exam_date || grade.graded_at, locale, copy.notGradedYet || 'Not graded yet')}</td>
-                <td className="grade-comment-cell">{grade.comments?.trim() || copy.noComments}</td>
+                <td data-label={copy.date}>{formatDate(grade.exam_date || grade.graded_at, locale, copy.notGradedYet || 'Not graded yet')}</td>
+                <td data-label={copy.comments} className="grade-comment-cell">{grade.comments?.trim() || copy.noComments}</td>
               </tr>
             ))}
           </tbody>
@@ -457,7 +457,7 @@ function Grades({ user, language = 'English', locale = 'en-GB' }) {
   const showFilteredEmptyState = grades.length > 0 && filteredGrades.length === 0;
 
   return (
-    <div className="page">
+    <div className="page academic-page grades-page">
       <div className="page-header">
         <div>
           <h1>{copy.pageTitle}</h1>
@@ -575,6 +575,7 @@ function Grades({ user, language = 'English', locale = 'en-GB' }) {
               key={type}
               type="button"
               className={`management-filter-chip ${typeFilter === type ? 'active' : ''}`}
+              aria-pressed={typeFilter === type}
               onClick={() => setTypeFilter(type)}
             >
               {type === 'all' ? copy.allTypes : type}

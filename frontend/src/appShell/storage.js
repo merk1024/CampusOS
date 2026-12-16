@@ -1,4 +1,5 @@
 import { readAppSettings } from '../appPreferences';
+import { requestedPageFromUrl } from './pageRoutes';
 
 export const storage = {
   get(key) {
@@ -23,7 +24,7 @@ export const getRequestedPage = () => {
     return '';
   }
 
-  return new URLSearchParams(window.location.search).get('page') || '';
+  return requestedPageFromUrl(new URL(window.location.href));
 };
 
 export const mergeSessionUserData = (baseUser, nextUserData) => ({

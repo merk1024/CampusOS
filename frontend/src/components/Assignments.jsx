@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import EmptyState from './EmptyState';
 import StatusBanner from './StatusBanner';
+import CourseLink from './CourseLink';
 import { canManageAcademicRecords } from '../roles';
 
 const EMPTY_ASSIGNMENT_FORM = {
@@ -311,7 +312,7 @@ function AssignmentComposer({
   );
 }
 
-function Assignments({ user, language = 'English', locale = 'en-GB' }) {
+function Assignments({ user, language = 'English', locale = 'en-GB', courseId, onNavigate }) {
   const copy = ASSIGNMENTS_COPY[language] || ASSIGNMENTS_COPY.English;
   const filters = getAssignmentFilters(language);
   const [assignments, setAssignments] = useState([]);
@@ -365,8 +366,9 @@ function Assignments({ user, language = 'English', locale = 'en-GB' }) {
     loadAssignments();
   }, [loadAssignments]);
 
-  const filteredAssignments = useMemo(() => (
-    assignments.filter((assignment) => {
+  const courseAssignments = courseId ? assignments.filter(assignment => String(assignment.course_id) === courseId) : assignments;
+  const filteredAssignments = (
+    courseAssignments.filter((assignment) => {
       const status = getAssignmentStatus(assignment.due_date).key;
       const matchesFilter = (
         filterKey === 'all'
@@ -386,7 +388,7 @@ function Assignments({ user, language = 'English', locale = 'en-GB' }) {
 
       return matchesFilter && searchable.includes(searchTerm.trim().toLowerCase());
     })
-  ), [assignments, filterKey, searchTerm]);
+  );
 
   const resetComposer = () => {
     setFormData(EMPTY_ASSIGNMENT_FORM);
@@ -458,7 +460,7 @@ function Assignments({ user, language = 'English', locale = 'en-GB' }) {
   }
 
   return (
-    <div className="page">
+    <div className="page academic-page assignments-page">
       <div className="page-header">
         <div>
           <h1>{copy.pageTitle}</h1>
@@ -476,7 +478,9 @@ function Assignments({ user, language = 'English', locale = 'en-GB' }) {
               setComposerMode('create');
               setFormData({
                 ...EMPTY_ASSIGNMENT_FORM,
-                courseId: manageableCourses.length === 1 ? String(manageableCourses[0].id) : ''
+                courseId: courseId
+                  ? (manageableCourses.some(course => String(course.id) === courseId) ? courseId : '')
+                  : (manageableCourses.length === 1 ? String(manageableCourses[0].id) : '')
               });
               setShowComposer(true);
             }}
@@ -489,7 +493,15 @@ function Assignments({ user, language = 'English', locale = 'en-GB' }) {
       <StatusBanner tone="error" title={copy.errorTitle} message={error} />
       <StatusBanner tone="success" title={copy.successTitle} message={notice} />
 
-      <AssignmentSummary assignments={assignments} copy={copy.summary} language={language} />
+      {courseId && <div className="assignment-course-context">
+        <CourseLink courseId={courseId} onNavigate={onNavigate} className="course-context-link">
+          {courseAssignments.find(assignment => assignment.course_name)?.course_name || `${copy.composer.course} #${courseId}`}
+        </CourseLink>
+        <CourseLink page="assignments" onNavigate={onNavigate} className="course-context-link">
+          {language === 'Kyrgyz' ? 'Бардык курстар' : 'All courses'}
+        </CourseLink>
+      </div>}
+      <AssignmentSummary assignments={courseAssignments} copy={copy.summary} language={language} />
 
       <div className="management-toolbar">
         <div className="management-search">
@@ -507,6 +519,7 @@ function Assignments({ user, language = 'English', locale = 'en-GB' }) {
               key={filter.key}
               type="button"
               className={`management-filter-chip ${filterKey === filter.key ? 'active' : ''}`}
+              aria-pressed={filterKey === filter.key}
               onClick={() => setFilterKey(filter.key)}
             >
               {filter.label}
@@ -544,11 +557,10 @@ function Assignments({ user, language = 'English', locale = 'en-GB' }) {
           filteredAssignments.map((assignment) => {
             const status = getAssignmentStatus(assignment.due_date, language);
             return (
-              <article key={assignment.id} className="assignment-card">
+              <article key={assignment.id} className="assignment-card" data-course-id={assignment.course_id}>
                 <div className="assignment-header">
                   <div className="assignment-heading">
                     <h3>{assignment.title}</h3>
-                    <p>{assignment.description || copy.noDescription}</p>
                   </div>
                   <span
                     className={`assignment-status assignment-status-${status.key}`}
@@ -557,6 +569,11 @@ function Assignments({ user, language = 'English', locale = 'en-GB' }) {
                     {status.label}
                   </span>
                 </div>
+
+                <details className="academic-details">
+                  <summary>{language === 'Kyrgyz' ? 'Нускама' : 'Instructions'}</summary>
+                  <p>{assignment.description || copy.noDescription}</p>
+                </details>
 
                 <div className="assignment-meta">
                   <div className="meta-item">

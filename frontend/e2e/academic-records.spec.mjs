@@ -1,0 +1,53 @@
+import { test, expect } from '@playwright/test';
+
+async function login(page, account = '240141052') {
+  await page.goto('/');
+  await page.locator('#campusos-login').fill(account);
+  await page.locator('#campusos-password').fill('CampusOS-E2E-Only-2026!');
+  await page.locator('button[type="submit"]').click();
+  await expect(page.getByRole('button', { name: 'Open user menu' })).toBeVisible();
+}
+
+test('mobile grades and attendance are readable and do not overflow the page', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await login(page);
+  await page.goto('/grades');
+  await expect(page.locator('.grades-page')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Search the gradebook' })).toBeVisible();
+  await expect(page.locator('.data-table tbody tr').first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.goto('/attendance');
+  const filter = page.getByRole('combobox', { name: 'Attendance status', exact: true });
+  await expect(filter).toBeVisible();
+  await filter.selectOption('absent');
+  await expect(filter).toHaveValue('absent');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('course cards can be opened using the keyboard and search can be cleared', async ({ page }) => {
+  await login(page);
+  await page.goto('/courses');
+  const search = page.getByRole('textbox', { name: 'Search courses', exact: true });
+  await search.fill('no-such-course-unique');
+  await expect(page.locator('.cv-card-name')).toHaveCount(0);
+  await page.locator('.lms-controls').getByRole('button', { name: 'Clear search', exact: true }).click();
+  await expect(search).toHaveValue('');
+  await search.fill('Cybersecurity');
+  const open = page.locator('.cv-card-name').first();
+  await expect(open).toHaveRole('button');
+  await open.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.cd-wrap')).toBeVisible();
+});
+
+test('teacher grade editor remains visible and attendance analytics is optional', async ({ page }) => {
+  await login(page, 'teacher@alatoo.edu.kg');
+  await page.goto('/grades');
+  await expect(page.getByRole('button', { name: 'Save grade', exact: true })).toBeVisible();
+  await page.goto('/attendance');
+  const analytics = page.locator('.attendance-analytics-disclosure');
+  await expect(analytics).not.toHaveAttribute('open');
+  await analytics.locator('summary').click();
+  await expect(analytics).toHaveAttribute('open', '');
+  await expect(page.locator('#attendance-date')).toBeVisible();
+});

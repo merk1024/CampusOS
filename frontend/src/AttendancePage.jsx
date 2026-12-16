@@ -957,6 +957,8 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
       <StatusBanner tone="error" title={copy.teacher.updateError} message={error} />
       <StatusBanner tone="success" title={copy.teacher.updateSuccess} message={notice} />
 
+      <details className="academic-details attendance-analytics-disclosure">
+        <summary>{language === 'Kyrgyz' ? 'Катышуу аналитикасы' : 'Attendance analytics'}</summary>
       <AttendanceAnalyticsPanel
         analytics={analytics}
         analyticsRange={analyticsRange}
@@ -966,6 +968,7 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
         locale={locale}
         copy={copy}
       />
+      </details>
 
       <div className="att-management-grid">
         <section className="att-panel att-session-panel">
@@ -1431,7 +1434,7 @@ function StudentAttendance({ user, language = 'English', locale = 'en-GB' }) {
       <section className="att-panel">
         <div className="att-panel-head">
           <h3>{copy.studentView.historyTitle}</h3>
-          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+          <select aria-label={language === 'Kyrgyz' ? 'Катышуу статусу' : 'Attendance status'} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
             <option value="all">{copy.studentView.allStatuses}</option>
             {statusOptions.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>
