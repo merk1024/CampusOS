@@ -127,9 +127,16 @@ const normalizeSchedulePayload = async (body) => {
     || course?.teacher_email
     || '';
 
+  const day = typeof body.day === 'string' ? body.day.trim() : '';
+  const timeSlotInput = body.time_slot || body.timeSlot;
+  const timeSlot = typeof timeSlotInput === 'string' ? timeSlotInput.trim() : '';
+  if (!day || !timeSlot || day.length > 32 || timeSlot.length > 64) {
+    throw new Error('Day and time slot are required');
+  }
+
   return {
-    day: body.day,
-    timeSlot: body.time_slot || body.timeSlot,
+    day,
+    timeSlot,
     groupName,
     audienceType,
     subgroupName: audienceType === 'subgroup' ? subgroupInput : null,
@@ -141,8 +148,53 @@ const normalizeSchedulePayload = async (body) => {
   };
 };
 
+// Conflict check, write and audit record commit together; PostgreSQL writers are serialized
+// so two simultaneous requests cannot both pass the conflict check for the same slot.
+const inScheduleTransaction = (work) => db.transaction(async (tx) => {
+  if (db.client === 'postgres') await tx.query('SELECT pg_advisory_xact_lock(7340021)');
+  return work(tx);
+});
+
+const findScheduleConflict = async (entry, excludeId = null) => {
+  const candidates = await db.all(
+    `${SCHEDULE_SELECT}
+     WHERE s.day = ? AND s.time_slot = ?${excludeId ? ' AND s.id <> ?' : ''}`,
+    excludeId ? [entry.day, entry.timeSlot, excludeId] : [entry.day, entry.timeSlot]
+  );
+  if (!candidates.length) return null;
+
+  const sameLesson = (other) => (entry.courseId
+    ? Number(other.course_id) === Number(entry.courseId)
+    : !other.course_id && String(other.subject || '').trim().toLowerCase() === entry.subject.toLowerCase());
+  const room = entry.room.toLowerCase();
+  const teacherId = entry.courseId
+    ? (await db.get('SELECT teacher_id FROM courses WHERE id = ?', [entry.courseId]))?.teacher_id
+    : null;
+
+  for (const other of candidates) {
+    const otherAudience = other.audience_type || 'group';
+    const sameAudience = otherAudience === entry.audienceType
+      && (other.group_name || '') === entry.groupName
+      && (entry.audienceType !== 'subgroup' || (other.subgroup_name || '') === (entry.subgroupName || ''))
+      && (entry.audienceType !== 'individual' || Number(other.student_user_id) === Number(entry.studentUserId));
+    if (sameAudience) {
+      return { type: 'audience', message: `This audience already has "${other.subject}" at this time`, conflictWith: other.id };
+    }
+    // A joint lecture of one course for several groups may share a room and a teacher.
+    if (sameLesson(other)) continue;
+    if (room && String(other.room || '').trim().toLowerCase() === room) {
+      return { type: 'room', message: `Room ${entry.room} is already booked for "${other.subject}" at this time`, conflictWith: other.id };
+    }
+    if (teacherId && Number(other.course_teacher_id) === Number(teacherId)) {
+      return { type: 'teacher', message: `The course teacher already has "${other.subject}" at this time`, conflictWith: other.id };
+    }
+  }
+  return null;
+};
+
 const isValidationError = (message) => (
   [
+    'Day and time slot are required',
     'Course not found',
     'Student not found',
     'Student is required for an individual schedule entry',
@@ -224,42 +276,52 @@ router.post('/', auth, isTeacherOrAdmin, async (req, res) => {
       return res.status(403).json({ error: 'Access denied. Select a course assigned to you.' });
     }
 
-    const result = await db.run(
-      `INSERT INTO schedule (
-        day, time_slot, group_name, audience_type, subgroup_name, student_user_id, subject, teacher, room, course_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        normalized.day,
-        normalized.timeSlot,
-        normalized.groupName,
-        normalized.audienceType,
-        normalized.subgroupName,
-        normalized.studentUserId,
-        normalized.subject,
-        normalized.teacher,
-        normalized.room,
-        normalized.courseId
-      ]
-    );
+    const outcome = await inScheduleTransaction(async () => {
+      const conflict = await findScheduleConflict(normalized);
+      if (conflict) return { conflict };
 
-    const inserted = await getScheduleById(result.id);
+      const result = await db.run(
+        `INSERT INTO schedule (
+          day, time_slot, group_name, audience_type, subgroup_name, student_user_id, subject, teacher, room, course_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          normalized.day,
+          normalized.timeSlot,
+          normalized.groupName,
+          normalized.audienceType,
+          normalized.subgroupName,
+          normalized.studentUserId,
+          normalized.subject,
+          normalized.teacher,
+          normalized.room,
+          normalized.courseId
+        ]
+      );
 
-    await logSystemAudit({
-      entityType: 'schedule',
-      entityId: inserted.id,
-      action: 'create',
-      summary: `${req.user.email} created schedule entry "${inserted.subject}"`,
-      details: {
-        day: inserted.day,
-        time_slot: inserted.time_slot,
-        group_name: inserted.group_name,
-        audience_type: inserted.audience_type,
-        subgroup_name: inserted.subgroup_name,
-        course_id: inserted.course_id
-      },
-      changedBy: req.user.id,
-      requestId: req.requestId
+      const inserted = await getScheduleById(result.id);
+
+      await logSystemAudit({
+        entityType: 'schedule',
+        entityId: inserted.id,
+        action: 'create',
+        summary: `${req.user.email} created schedule entry "${inserted.subject}"`,
+        details: {
+          day: inserted.day,
+          time_slot: inserted.time_slot,
+          group_name: inserted.group_name,
+          audience_type: inserted.audience_type,
+          subgroup_name: inserted.subgroup_name,
+          course_id: inserted.course_id
+        },
+        changedBy: req.user.id,
+        requestId: req.requestId
+      });
+      return { inserted };
     });
+    if (outcome.conflict) {
+      return res.status(409).json({ error: outcome.conflict.message, conflict: outcome.conflict });
+    }
+    const { inserted } = outcome;
 
     res.status(201).json({ message: 'Schedule created', schedule: inserted });
   } catch (error) {
@@ -289,62 +351,72 @@ router.put('/:id', auth, isTeacherOrAdmin, async (req, res) => {
       return res.status(403).json({ error: 'Access denied. Select a course assigned to you.' });
     }
 
-    const result = await db.run(
-      `UPDATE schedule
-       SET day = ?,
-           time_slot = ?,
-           group_name = ?,
-           audience_type = ?,
-           subgroup_name = ?,
-           student_user_id = ?,
-           subject = ?,
-           teacher = ?,
-           room = ?,
-           course_id = ?
-       WHERE id = ?`,
-      [
-        normalized.day,
-        normalized.timeSlot,
-        normalized.groupName,
-        normalized.audienceType,
-        normalized.subgroupName,
-        normalized.studentUserId,
-        normalized.subject,
-        normalized.teacher,
-        normalized.room,
-        normalized.courseId,
-        req.params.id
-      ]
-    );
+    const outcome = await inScheduleTransaction(async () => {
+      const conflict = await findScheduleConflict(normalized, existingSchedule.id);
+      if (conflict) return { conflict };
 
-    const updated = await getScheduleById(req.params.id);
+      await db.run(
+        `UPDATE schedule
+         SET day = ?,
+             time_slot = ?,
+             group_name = ?,
+             audience_type = ?,
+             subgroup_name = ?,
+             student_user_id = ?,
+             subject = ?,
+             teacher = ?,
+             room = ?,
+             course_id = ?
+         WHERE id = ?`,
+        [
+          normalized.day,
+          normalized.timeSlot,
+          normalized.groupName,
+          normalized.audienceType,
+          normalized.subgroupName,
+          normalized.studentUserId,
+          normalized.subject,
+          normalized.teacher,
+          normalized.room,
+          normalized.courseId,
+          req.params.id
+        ]
+      );
 
-    await logSystemAudit({
-      entityType: 'schedule',
-      entityId: req.params.id,
-      action: 'update',
-      summary: `${req.user.email} updated schedule entry "${updated.subject}"`,
-      details: {
-        previous: {
-          day: existingSchedule.day,
-          time_slot: existingSchedule.time_slot,
-          group_name: existingSchedule.group_name,
-          audience_type: existingSchedule.audience_type,
-          subgroup_name: existingSchedule.subgroup_name,
-          course_id: existingSchedule.course_id
+      const updated = await getScheduleById(req.params.id);
+
+      await logSystemAudit({
+        entityType: 'schedule',
+        entityId: req.params.id,
+        action: 'update',
+        summary: `${req.user.email} updated schedule entry "${updated.subject}"`,
+        details: {
+          previous: {
+            day: existingSchedule.day,
+            time_slot: existingSchedule.time_slot,
+            group_name: existingSchedule.group_name,
+            audience_type: existingSchedule.audience_type,
+            subgroup_name: existingSchedule.subgroup_name,
+            course_id: existingSchedule.course_id
+          },
+          current: {
+            day: updated.day,
+            time_slot: updated.time_slot,
+            group_name: updated.group_name,
+            audience_type: updated.audience_type,
+            subgroup_name: updated.subgroup_name,
+            course_id: updated.course_id
+          }
         },
-        current: {
-          day: updated.day,
-          time_slot: updated.time_slot,
-          group_name: updated.group_name,
-          audience_type: updated.audience_type,
-          subgroup_name: updated.subgroup_name,
-          course_id: updated.course_id
-        }
-      },
-      changedBy: req.user.id,
-      requestId: req.requestId
+        changedBy: req.user.id,
+        requestId: req.requestId
+      });
+      return { updated };
     });
+    if (outcome.conflict) {
+      return res.status(409).json({ error: outcome.conflict.message, conflict: outcome.conflict });
+    }
+    const { updated } = outcome;
 
     res.json({ message: 'Schedule updated', schedule: updated });
   } catch (error) {
@@ -368,23 +440,25 @@ router.delete('/:id', auth, isTeacherOrAdmin, async (req, res) => {
       return res.status(403).json({ error: 'Access denied' });
     }
 
-    const result = await db.run('DELETE FROM schedule WHERE id = ?', [req.params.id]);
+    await inScheduleTransaction(async () => {
+      await db.run('DELETE FROM schedule WHERE id = ?', [req.params.id]);
 
-    await logSystemAudit({
-      entityType: 'schedule',
-      entityId: req.params.id,
-      action: 'delete',
-      summary: `${req.user.email} deleted schedule entry "${existingSchedule.subject}"`,
-      details: {
-        day: existingSchedule.day,
-        time_slot: existingSchedule.time_slot,
-        group_name: existingSchedule.group_name,
-        audience_type: existingSchedule.audience_type,
-        subgroup_name: existingSchedule.subgroup_name,
-        course_id: existingSchedule.course_id
-      },
-      changedBy: req.user.id,
-      requestId: req.requestId
+      await logSystemAudit({
+        entityType: 'schedule',
+        entityId: req.params.id,
+        action: 'delete',
+        summary: `${req.user.email} deleted schedule entry "${existingSchedule.subject}"`,
+        details: {
+          day: existingSchedule.day,
+          time_slot: existingSchedule.time_slot,
+          group_name: existingSchedule.group_name,
+          audience_type: existingSchedule.audience_type,
+          subgroup_name: existingSchedule.subgroup_name,
+          course_id: existingSchedule.course_id
+        },
+        changedBy: req.user.id,
+        requestId: req.requestId
+      });
     });
 
     res.json({ message: 'Schedule deleted' });

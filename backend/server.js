@@ -51,8 +51,9 @@ app.use(helmet());
 app.use(compression());
 
 app.use((req, res, next) => {
+  // Only accept short opaque ids from proxies: the value is written into audit logs.
   const forwardedRequestId = String(req.headers['x-request-id'] || '').trim();
-  req.requestId = forwardedRequestId || randomUUID();
+  req.requestId = /^[A-Za-z0-9._:-]{1,64}$/.test(forwardedRequestId) ? forwardedRequestId : randomUUID();
   res.setHeader('X-Request-Id', req.requestId);
   next();
 });
@@ -70,13 +71,20 @@ app.use(cors({
   credentials: true
 }));
 
+// A whole classroom often shares one campus NAT address, so the limit is configurable.
+const configuredApiLimit = Number(process.env.API_RATE_LIMIT_MAX);
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: process.env.NODE_ENV === 'test' ? 1000 : 100
+  max: process.env.NODE_ENV === 'test'
+    ? 1000
+    : (Number.isInteger(configuredApiLimit) && configuredApiLimit > 0 ? configuredApiLimit : 600),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests. Please wait a few minutes and try again.' }
 });
 app.use('/api/', limiter);
 
-app.use(express.json());
+app.use(express.json({ limit: '512kb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
@@ -232,14 +240,19 @@ app.use((err, req, res, next) => {
     details: {
       path: req.originalUrl,
       method: req.method,
-      statusCode: err.statusCode || 500
+      statusCode: err.statusCode || err.status || 500
     }
   }).catch(() => {});
 
-  res.status(err.statusCode || 500).json({
+  const status = err.statusCode || err.status || 500;
+  // Internal error text (SQL, file paths) must not reach the client.
+  const message = status < 500 && err.expose !== false
+    ? (err.message || 'Request failed')
+    : 'Internal Server Error';
+  res.status(status).json({
     error: {
-      message: err.message || 'Internal Server Error',
-      status: err.statusCode || 500,
+      message,
+      status,
       requestId: req.requestId
     },
     requestId: req.requestId
@@ -302,13 +315,17 @@ process.on('unhandledRejection', (error) => {
 
 process.on('uncaughtException', (error) => {
   console.error('Uncaught exception:', error);
+  // The process state is unknown after an uncaught exception: report, then let the host restart it.
+  const exit = () => process.exit(1);
+  const timer = setTimeout(exit, 2000);
+  timer.unref();
   captureMonitoringEvent({
     source: 'backend',
     message: error?.message || 'Uncaught exception',
     details: {
       kind: 'uncaughtException'
     }
-  }).catch(() => {});
+  }).catch(() => {}).finally(exit);
 });
 
 module.exports = { app, startServer };

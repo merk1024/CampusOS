@@ -23,6 +23,7 @@ const {
   unenrollStudentFromCourse,
   updateCourse
 } = require('../services/courseService');
+const { getCourseContent, saveCourseContent } = require('../services/courseContentService');
 const { getServiceErrorStatus } = require('../services/serviceError');
 
 const respondWithServiceError = (res, error, label) => {
@@ -178,6 +179,28 @@ router.get('/:id/roster', auth, isTeacherOrAdmin, async (req, res) => {
   }
 });
 
+router.get('/:id/content', auth, async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store').json(await getCourseContent({ requester: req.user, courseId: req.params.id }));
+  } catch (error) {
+    respondWithServiceError(res, error, 'Get course content error:');
+  }
+});
+
+router.put('/:id/content', auth, isTeacherOrAdmin, async (req, res) => {
+  try {
+    const content = await saveCourseContent({
+      requester: req.user,
+      courseId: req.params.id,
+      data: req.body,
+      requestId: req.requestId
+    });
+    res.json({ message: 'Course content saved', ...content });
+  } catch (error) {
+    respondWithServiceError(res, error, 'Save course content error:');
+  }
+});
+
 router.get('/:id', auth, async (req, res) => {
   try {
     const course = await getCourseById(req.params.id);
@@ -306,6 +329,16 @@ router.post('/:id/enroll', auth, isStudent, async (req, res) => {
       studentUserId: req.user.id
     });
 
+    await logSystemAudit({
+      entityType: 'enrollment',
+      entityId: `${req.params.id}:${req.user.id}`,
+      action: 'self-enroll',
+      summary: `${req.user.email} enrolled in course ${req.params.id}`,
+      details: { courseId: Number(req.params.id), studentUserId: req.user.id },
+      changedBy: req.user.id,
+      requestId: req.requestId
+    });
+
     res.json({ message: 'Enrolled successfully', enrollment });
   } catch (error) {
     respondWithServiceError(res, error, 'Course enroll error:');
@@ -317,6 +350,16 @@ router.delete('/:id/enroll', auth, isStudent, async (req, res) => {
     await unenrollStudentFromCourse({
       courseId: req.params.id,
       studentUserId: req.user.id
+    });
+
+    await logSystemAudit({
+      entityType: 'enrollment',
+      entityId: `${req.params.id}:${req.user.id}`,
+      action: 'self-unenroll',
+      summary: `${req.user.email} left course ${req.params.id}`,
+      details: { courseId: Number(req.params.id), studentUserId: req.user.id },
+      changedBy: req.user.id,
+      requestId: req.requestId
     });
 
     res.json({ message: 'Unenrolled successfully' });
