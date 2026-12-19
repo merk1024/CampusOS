@@ -4,12 +4,14 @@ import { hasAdminAccess } from '../roles';
 import SecurityAlerts from './SecurityAlerts';
 import AuditIntegrityPanel from './AuditIntegrityPanel';
 import './SecurityCenter.css';
+import { withRussian } from '../i18n';
 
 const EMPTY_FILTERS = { source: 'events', q: '', action: '', from: '', to: '' };
 const COPY = {
   English: { title: 'Security Center', subtitle: 'Review access events and academic changes.', source: 'Record type', events: 'Events', grades: 'Grade history', attendance: 'Attendance history', user: 'User name or email', action: 'Action', from: 'From', to: 'To', apply: 'Apply filters', reset: 'Reset', loading: 'Loading audit...', empty: 'No matching records.', time: 'Time', actor: 'Actor', change: 'Event or change', previous: 'Previous', next: 'Next', denied: 'Administrator access required.', failed: 'Could not load audit records.', system: 'System / anonymous', showing: 'Records' },
   Kyrgyz: { title: 'Коопсуздук борбору', subtitle: 'Кирүү окуялары жана академиялык өзгөрүүлөр.', source: 'Жазуунун түрү', events: 'Окуялар', grades: 'Баалардын тарыхы', attendance: 'Катышуунун тарыхы', user: 'Аты же email', action: 'Аракет', from: 'Башталышы', to: 'Аягы', apply: 'Чыпкалоо', reset: 'Тазалоо', loading: 'Журнал жүктөлүүдө...', empty: 'Жазуулар табылган жок.', time: 'Убакыт', actor: 'Колдонуучу', change: 'Окуя же өзгөрүү', previous: 'Мурунку', next: 'Кийинки', denied: 'Администратордун уруксаты керек.', failed: 'Журнал жүктөлгөн жок.', system: 'Система / белгисиз', showing: 'Жазуулар' }
 };
+withRussian(COPY);
 
 export default function SecurityCenter({ user, language = 'English', locale = 'en-GB' }) {
   const copy = COPY[language] || COPY.English;

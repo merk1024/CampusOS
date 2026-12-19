@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { api, completeMfaUpdate } from '../api';
 import MfaRecoveryCodes from './MfaRecoveryCodes';
 import './Mfa.css';
+import { withRussian } from '../i18n';
 
 const COPY = {
   English: { title: 'Two-factor authentication', password: 'MFA current password', code: 'Authenticator code',
@@ -18,6 +19,7 @@ const COPY = {
     warning: 'Сессиялар бүтөт. Мурунку коддор иштебейт.', cancel: 'Жокко чыгаруу',
     loading: 'MFA жүктөлүүдө...', working: 'MFA жаңыртылууда. Күтө туруңуз...', manual: 'Кол менен орнотуу ачкычы', remaining: 'Калган коддор' }
 };
+withRussian(COPY);
 
 export default function MfaSettings({ language = 'English', challenge, onComplete }) {
   const copy = COPY[language] || COPY.English;

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
+import { withRussian } from '../i18n';
 const COPY = {
   English: { title: 'Audit integrity', verify: 'Verify integrity', busy: 'Verifying...',
     note: 'Independent protection requires a checkpoint retained outside the database. Verification does not repair records.',
@@ -12,6 +13,7 @@ const COPY = {
     'anchored-prefix-valid': 'Бекитилген бөлүк текшерилди. Жаңы жазуулар бекитилген эмес.', violation: 'Бүтүндүк бузулган. Далилдерди текшериңиз.',
     unavailable: 'Текшерүү жеткиликсиз. БД жана чекиттин жөндөөлөрүн текшериңиз.', time: 'Текшерилди', baseline: 'Баштапкы тарых', checkpoint: 'Контролдук чекит', prefix: 'Бекитилген жазуулар', tail: 'Бекитилбеген жазуулар' }
 };
+withRussian(COPY);
 export default function AuditIntegrityPanel({ language, locale }) {
   const copy = COPY[language] || COPY.English;
   const controller = useRef(null);

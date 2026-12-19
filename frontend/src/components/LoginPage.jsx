@@ -4,6 +4,7 @@ import { api } from '../api';
 import { getShellCopy } from '../appPreferences';
 import campusosHero from '../assets/campusos-hero.svg';
 import MfaSettings from './MfaSettings';
+import { pick } from '../i18n';
 
 function LoginPage({ onLogin, notice = '', language = 'English' }) {
   const copy = getShellCopy(language).login;
@@ -16,9 +17,10 @@ function LoginPage({ onLogin, notice = '', language = 'English' }) {
   const [enrollment, setEnrollment] = useState(null);
   const [mfaCode, setMfaCode] = useState('');
   const [recovery, setRecovery] = useState(false);
-  const mfaCopy = language === 'Kyrgyz'
-    ? { code: 'MFA коду', recovery: 'Калыбына келтирүү кодун колдонуу', verify: 'MFA текшерүү', cancel: 'Кайра кирүү' }
-    : { code: 'MFA code', recovery: 'Use a recovery code', verify: 'Verify MFA', cancel: 'Back to sign in' };
+  const mfaCopy = pick(language,
+    { code: 'MFA code', recovery: 'Use a recovery code', verify: 'Verify MFA', cancel: 'Back to sign in' },
+    { code: 'MFA коду', recovery: 'Калыбына келтирүү кодун колдонуу', verify: 'MFA текшерүү', cancel: 'Кайра кирүү' },
+    { code: 'Код MFA', recovery: 'Использовать код восстановления', verify: 'Проверить MFA', cancel: 'Вернуться ко входу' });
 
   const handleSubmit = async (event) => {
     event.preventDefault();

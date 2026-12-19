@@ -5,6 +5,8 @@ import { api } from './api';
 import EmptyState from './components/EmptyState';
 import StatusBanner from './components/StatusBanner';
 import { canManageAcademicRecords, hasAdminAccess } from './roles';
+import { tr, weekdayLabel, withRussian } from './i18n';
+import { RU_ATTENDANCE } from './i18n/ruOverrides';
 
 const ATTENDANCE_UI_KEY = 'attendance_ui_preferences';
 const STATUS_SHORTCUTS = {
@@ -297,6 +299,7 @@ const ATTENDANCE_COPY = {
     }
   }
 };
+withRussian(ATTENDANCE_COPY, RU_ATTENDANCE);
 
 const getStatusOptions = (language = 'English') => (ATTENDANCE_COPY[language] || ATTENDANCE_COPY.English).statusOptions;
 const getStatusLabels = (language = 'English') => (ATTENDANCE_COPY[language] || ATTENDANCE_COPY.English).statusLabels;
@@ -965,7 +968,7 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
       <StatusBanner tone="success" title={copy.teacher.updateSuccess} message={notice} />
 
       <details className="academic-details attendance-analytics-disclosure">
-        <summary>{language === 'Kyrgyz' ? 'Катышуу аналитикасы' : 'Attendance analytics'}</summary>
+        <summary>{tr(language, 'Катышуу аналитикасы', 'Attendance analytics')}</summary>
       <AttendanceAnalyticsPanel
         analytics={analytics}
         analyticsRange={analyticsRange}
@@ -1013,7 +1016,7 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
                   >
                     <div className="att-session-main">
                       <strong>{session.course_name || session.subject}</strong>
-                      <span>{session.day} | {session.time_slot}</span>
+                      <span>{weekdayLabel(session.day, language)} | {session.time_slot}</span>
                     </div>
                     <div className="att-session-meta">
                       <span>{session.group_name}</span>
@@ -1056,7 +1059,7 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
                 <div>
                   <h3>{selectedSession?.course_name || selectedSession?.subject || copy.teacher.rosterFallback}</h3>
                   <p>
-                    {selectedSession?.day} | {selectedSession?.time_slot}
+                    {weekdayLabel(selectedSession?.day, language)} | {selectedSession?.time_slot}
                     {selectedSession?.room ? ` | ${selectedSession.room}` : ''}
                   </p>
                 </div>
@@ -1443,7 +1446,7 @@ function StudentAttendance({ user, language = 'English', locale = 'en-GB' }) {
       <section className="att-panel">
         <div className="att-panel-head">
           <h3>{copy.studentView.historyTitle}</h3>
-          <select aria-label={language === 'Kyrgyz' ? 'Катышуу статусу' : 'Attendance status'} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+          <select aria-label={tr(language, 'Катышуу статусу', 'Attendance status')} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
             <option value="all">{copy.studentView.allStatuses}</option>
             {statusOptions.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>
@@ -1469,7 +1472,7 @@ function StudentAttendance({ user, language = 'English', locale = 'en-GB' }) {
                   <strong>{item.course_name || item.subject || copy.studentView.classSession}</strong>
                   <span>
                     {formatDate(item.date, locale, copy.noDate)}
-                    {item.day ? ` | ${item.day}` : ''}
+                    {item.day ? ` | ${weekdayLabel(item.day, language)}` : ''}
                     {item.time_slot ? ` | ${item.time_slot}` : ''}
                   </span>
                 </div>

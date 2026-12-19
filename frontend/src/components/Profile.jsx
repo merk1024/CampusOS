@@ -6,6 +6,7 @@ import StatusBanner from './StatusBanner';
 import AvatarBadge from './AvatarBadge';
 import { getRoleLabel, hasAdminAccess } from '../roles';
 import MfaSettings from './MfaSettings';
+import { tr, withRussian } from '../i18n';
 
 const PERSONAL_PROFILE_FIELDS = [
   'name', 'phone', 'avatar', 'date_of_birth', 'address', 'emergency_contact', 'father_name'
@@ -143,6 +144,7 @@ const PROFILE_COPY = {
     changePassword: 'Сырсөздү өзгөртүү'
   }
 };
+withRussian(PROFILE_COPY);
 
 function formatDate(value, locale = 'en-GB', fallback = 'Not available') {
   if (!value) return fallback;
@@ -487,7 +489,7 @@ function Profile({ onUserChange, language = 'English', locale = 'en-GB' }) {
           </div>
         )}
         <section className="account-security" aria-labelledby="account-security-title">
-          <h2 id="account-security-title">{language === 'Kyrgyz' ? 'Аккаунттун коопсуздугу' : 'Account security'}</h2>
+          <h2 id="account-security-title">{tr(language, 'Аккаунттун коопсуздугу', 'Account security')}</h2>
         {hasAdminAccess(profile) && <MfaSettings language={language} />}
         <form className="portal-section-card" onSubmit={handleChangePassword}>
           <div className="portal-section-header">

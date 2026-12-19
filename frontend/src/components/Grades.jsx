@@ -4,6 +4,8 @@ import { api } from '../api';
 import EmptyState from './EmptyState';
 import StatusBanner from './StatusBanner';
 import { canManageAcademicRecords, isStudentAccount } from '../roles';
+import { withRussian } from '../i18n';
+import { RU_GRADES } from '../i18n/ruOverrides';
 
 const EMPTY_STATS = {
   total_exams: 0,
@@ -156,6 +158,7 @@ const GRADES_COPY = {
     emptyFilteredDescription: 'Толук gradebook көрүнүшүн кайтаруу үчүн издөө же түр чыпкасын тазалаңыз.'
   }
 };
+withRussian(GRADES_COPY, RU_GRADES);
 
 function getGradeColor(grade) {
   // Dark shades keep the score readable on its tinted badge (WCAG AA).

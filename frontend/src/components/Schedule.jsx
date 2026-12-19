@@ -5,6 +5,9 @@ import StatusBanner from './StatusBanner';
 import CourseLink from './CourseLink';
 import { normalizeCourseId } from '../appShell/pageRoutes';
 import { canManageAcademicRecords, hasAdminAccess, isStudentAccount } from '../roles';
+import { pick, tr, withRussian } from '../i18n';
+import { confirmAction, showNotice } from './appDialogService';
+import { RU_SCHEDULE } from '../i18n/ruOverrides';
 
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAY_LABELS = {
@@ -25,6 +28,7 @@ const DAY_LABELS = {
     Saturday: 'Ишемби'
   }
 };
+withRussian(DAY_LABELS);
 const MOBILE_DAY_LABELS = {
   English: {
     Monday: 'Mon',
@@ -43,6 +47,7 @@ const MOBILE_DAY_LABELS = {
     Saturday: 'Иш'
   }
 };
+withRussian(MOBILE_DAY_LABELS);
 const dayAliases = {
   Monday: ['Monday', 'РџРѕРЅРµРґРµР»СЊРЅРёРє'],
   Tuesday: ['Tuesday', 'Р’С‚РѕСЂРЅРёРє'],
@@ -100,6 +105,7 @@ const SCHEDULE_COPY = {
     conflictPrefix: 'These slots already have classes for this audience:',
     updatedSlots: (count) => `Updated ${count} selected slot${count === 1 ? '' : 's'}.`,
     deletedSlots: (count) => `Deleted ${count} selected slot${count === 1 ? '' : 's'}.`,
+    deleteSlotsConfirm: (count) => `Delete ${count} selected slot${count === 1 ? '' : 's'}? This cannot be undone.`,
     chooseStudent: 'Choose a student',
     chooseGroupShort: 'Choose group',
     notSet: 'Not set',
@@ -191,6 +197,7 @@ const SCHEDULE_COPY = {
     conflictPrefix: 'Бул убакыт уячаларында ушул аудитория үчүн сабак бар:',
     updatedSlots: (count) => `${count} тандалган уяча жаңыртылды.`,
     deletedSlots: (count) => `${count} тандалган уяча өчүрүлдү.`,
+    deleteSlotsConfirm: (count) => `${count} тандалган уячаны өчүрөсүзбү? Бул аракетти кайтарууга болбойт.`,
     chooseStudent: 'Студент тандаңыз',
     chooseGroupShort: 'Топ тандаңыз',
     notSet: 'Орнотулган эмес',
@@ -272,6 +279,7 @@ const SCHEDULE_COPY = {
     updateSlots: (count) => `${count} уячаны жаңыртуу`
   }
 };
+withRussian(SCHEDULE_COPY, RU_SCHEDULE);
 
 const normalizeId = (value) => (value === '' || value === null || value === undefined ? '' : String(value));
 const getRangeSlots = (startIndex, span = 1) => timeSlots.slice(startIndex, startIndex + span);
@@ -786,7 +794,7 @@ function Schedule({ language = 'English', onNavigate }) {
       return;
     }
     if (!existing && selectedAudienceView === 'individual' && isAdmin && !selectedStudentId) {
-      window.alert(copy.chooseStudentFirst);
+      showNotice({ message: copy.chooseStudentFirst, tone: 'info' });
       return;
     }
     if (existing) {
@@ -933,15 +941,25 @@ function Schedule({ language = 'English', onNavigate }) {
     const studentUserId = audienceType === 'individual' ? normalizeId(formData.student_user_id) : '';
     const slots = formData.id ? [formData.time_slot] : selectedTimeSlots;
 
-    if (!groupName) return window.alert('Please enter a group name.');
-    if (audienceType === 'subgroup' && !subgroupName) return window.alert('Please enter a subgroup.');
-    if (audienceType === 'individual' && !studentUserId) return window.alert('Please choose a student.');
-    if (!slots.length) return window.alert('Please choose at least one time slot.');
+    const missing = !groupName
+      ? tr(language, 'Топтун атын жазыңыз.', 'Please enter a group name.')
+      : audienceType === 'subgroup' && !subgroupName
+        ? tr(language, 'Подтопту жазыңыз.', 'Please enter a subgroup.')
+        : audienceType === 'individual' && !studentUserId
+          ? tr(language, 'Студентти тандаңыз.', 'Please choose a student.')
+          : !slots.length
+            ? tr(language, 'Жок дегенде бир убакыт уячасын тандаңыз.', 'Please choose at least one time slot.')
+            : '';
+    if (missing) {
+      showNotice({ message: missing, tone: 'info' });
+      return;
+    }
 
     const scope = { groupName, audienceType, subgroupName, studentUserId };
     const conflicts = getConflictingSlots({ day: formData.day, slots, scope, ignoreId: formData.id });
     if (conflicts.length) {
-      return window.alert(`${copy.conflictPrefix} ${conflicts.join(', ')}`);
+      showNotice({ message: `${copy.conflictPrefix} ${conflicts.join(', ')}` });
+      return;
     }
 
     const payload = {
@@ -971,18 +989,24 @@ function Schedule({ language = 'English', onNavigate }) {
       await reloadSchedule(groupName);
       closeModal();
     } catch (saveError) {
-      window.alert(saveError.message || 'Failed to save schedule entry');
+      showNotice({ message: saveError.message || tr(language, 'Сабакты сактоо ишке ашкан жок', 'Failed to save schedule entry') });
     }
   };
 
   const handleDelete = async () => {
     if (!formData.id) return;
+    const confirmed = await confirmAction({
+      message: tr(language, 'Бул сабакты өчүрөсүзбү?', 'Delete this class?'),
+      confirmLabel: tr(language, 'Өчүрүү', 'Delete'),
+      danger: true
+    });
+    if (!confirmed) return;
     try {
       await api.deleteScheduleEntry(formData.id);
       await reloadSchedule(formData.group_name.trim());
       closeModal();
     } catch (deleteError) {
-      window.alert(deleteError.message || 'Failed to delete schedule entry');
+      showNotice({ message: deleteError.message || tr(language, 'Сабакты өчүрүү ишке ашкан жок', 'Failed to delete schedule entry') });
     }
   };
 
@@ -1036,12 +1060,18 @@ function Schedule({ language = 'English', onNavigate }) {
       setCopyFeedback({ type: 'success', message: copy.updatedSlots(selectedBatchEntries.length) });
       clearBatchSelection();
     } catch (batchError) {
-      window.alert(batchError.message || 'Failed to update selected schedule entries.');
+      showNotice({ message: batchError.message || tr(language, 'Тандалган сабактарды жаңыртуу ишке ашкан жок.', 'Failed to update selected schedule entries.') });
     }
   };
 
   const handleBatchDelete = async () => {
     if (!selectedBatchEntries.length) return;
+    const confirmed = await confirmAction({
+      message: copy.deleteSlotsConfirm(selectedBatchEntries.length),
+      confirmLabel: tr(language, 'Өчүрүү', 'Delete'),
+      danger: true
+    });
+    if (!confirmed) return;
 
     try {
       await Promise.all(selectedBatchEntries.map((entry) => api.deleteScheduleEntry(entry.id)));
@@ -1049,7 +1079,7 @@ function Schedule({ language = 'English', onNavigate }) {
       setCopyFeedback({ type: 'success', message: copy.deletedSlots(selectedBatchEntries.length) });
       clearBatchSelection();
     } catch (batchError) {
-      window.alert(batchError.message || 'Failed to delete selected schedule entries.');
+      showNotice({ message: batchError.message || tr(language, 'Тандалган сабактарды өчүрүү ишке ашкан жок.', 'Failed to delete selected schedule entries.') });
     }
   };
 
@@ -1081,10 +1111,10 @@ function Schedule({ language = 'English', onNavigate }) {
         <div className="page-header">
           <div>
             <h1>{copy.pageTitle}</h1>
-            <p>{language === 'Kyrgyz' ? 'CampusOS учурдагы жадыбал көрүнүшүн жүктөй алган жок.' : 'CampusOS could not load the active timetable view.'}</p>
+            <p>{tr(language, 'CampusOS учурдагы жадыбал көрүнүшүн жүктөй алган жок.', 'CampusOS could not load the active timetable view.')}</p>
           </div>
         </div>
-        <StatusBanner tone="error" title={language === 'Kyrgyz' ? 'Жадыбал жеткиликсиз' : 'Schedule unavailable'} message={error} />
+        <StatusBanner tone="error" title={tr(language, 'Жадыбал жеткиликсиз', 'Schedule unavailable')} message={error} />
       </div>
     );
   }
@@ -1097,16 +1127,14 @@ function Schedule({ language = 'English', onNavigate }) {
           <p>
             {isStudent
               ? copy.personalIntro(studentGroup, studentSubgroup)
-              : (language === 'Kyrgyz'
-                ? 'Топтор, подтоптор жана жеке студенттер үчүн курс жадыбалдарын башкарыңыз.'
-                : 'Manage course schedules for groups, subgroups, and individual students.')}
+              : (tr(language, 'Топтор, подтоптор жана жеке студенттер үчүн курс жадыбалдарын башкарыңыз.', 'Manage course schedules for groups, subgroups, and individual students.'))}
           </p>
         </div>
         {canEdit && <div className="page-actions"><p className="edit-hint">{copy.adminHint}</p></div>}
       </div>
 
       {canEdit && <details className="academic-details schedule-overview">
-        <summary>{language === 'Kyrgyz' ? 'Жадыбалдын кыскача маалыматы' : 'Schedule overview'}</summary>
+        <summary>{tr(language, 'Жадыбалдын кыскача маалыматы', 'Schedule overview')}</summary>
       <div className="schedule-admin-bar">
         <div className="schedule-admin-card"><span className="management-summary-label">{copy.lessonsLoaded}</span><strong>{totalEntries}</strong></div>
         <div className="schedule-admin-card"><span className="management-summary-label">{copy.visibleInView}</span><strong>{visibleEntryCount}</strong></div>
@@ -1125,18 +1153,17 @@ function Schedule({ language = 'English', onNavigate }) {
 
       {canEdit && (
         <details className="academic-details schedule-bulk-tools">
-          <summary>{language === 'Kyrgyz' ? 'Топтук аракеттер' : 'Bulk actions'}</summary>
+          <summary>{tr(language, 'Топтук аракеттер', 'Bulk actions')}</summary>
         <div className="schedule-batch-toolbar">
           <div className="schedule-batch-copy">
-            <strong>{language === 'Kyrgyz' ? 'Топтук иш агымы' : 'Batch workflow'}</strong>
+            <strong>{tr(language, 'Топтук иш агымы', 'Batch workflow')}</strong>
             <span>
               {selectedBatchEntries.length
-                ? (language === 'Kyrgyz'
-                  ? `${selectedBatchSummary.count} уяча тандалды, ${selectedBatchSummary.groups} топ камтылды.`
-                  : `${selectedBatchSummary.count} slot${selectedBatchSummary.count === 1 ? '' : 's'} selected across ${selectedBatchSummary.groups} group${selectedBatchSummary.groups === 1 ? '' : 's'}.`)
-                : (language === 'Kyrgyz'
-                  ? 'Топтук режимди күйгүзүп, жалпы жаңыртуу үчүн толтурулган уячаларды белгилеңиз.'
-                  : 'Turn on batch mode and click occupied slots to queue them for a shared update.')}
+                ? pick(language,
+                  `${selectedBatchSummary.count} slot${selectedBatchSummary.count === 1 ? '' : 's'} selected across ${selectedBatchSummary.groups} group${selectedBatchSummary.groups === 1 ? '' : 's'}.`,
+                  `${selectedBatchSummary.count} уяча тандалды, ${selectedBatchSummary.groups} топ камтылды.`,
+                  `Выбрано слотов: ${selectedBatchSummary.count}, групп: ${selectedBatchSummary.groups}.`)
+                : (tr(language, 'Топтук режимди күйгүзүп, жалпы жаңыртуу үчүн толтурулган уячаларды белгилеңиз.', 'Turn on batch mode and click occupied slots to queue them for a shared update.'))}
             </span>
           </div>
           <div className="schedule-batch-actions">
@@ -1146,8 +1173,8 @@ function Schedule({ language = 'English', onNavigate }) {
               onClick={() => setBatchSelectMode((value) => !value)}
             >
               {batchSelectMode
-                ? (language === 'Kyrgyz' ? 'Топтук режимден чыгуу' : 'Exit batch mode')
-                : (language === 'Kyrgyz' ? 'Топтук тандоо' : 'Batch select')}
+                ? (tr(language, 'Топтук режимден чыгуу', 'Exit batch mode'))
+                : (tr(language, 'Топтук тандоо', 'Batch select'))}
             </button>
             <button
               type="button"
@@ -1155,7 +1182,7 @@ function Schedule({ language = 'English', onNavigate }) {
               onClick={() => setSelectedBatchIds(Array.from(new Set(filteredSchedule.map((item) => item.id).filter(Boolean))))}
               disabled={!filteredSchedule.length}
             >
-              {language === 'Kyrgyz' ? 'Көрүнгөндөрдү тандоо' : 'Select visible'}
+              {tr(language, 'Көрүнгөндөрдү тандоо', 'Select visible')}
             </button>
             <button
               type="button"
@@ -1163,7 +1190,7 @@ function Schedule({ language = 'English', onNavigate }) {
               onClick={openBatchEditor}
               disabled={!selectedBatchEntries.length}
             >
-              {language === 'Kyrgyz' ? 'Топтук оңдоо' : 'Batch edit'}
+              {tr(language, 'Топтук оңдоо', 'Batch edit')}
             </button>
             <button
               type="button"
@@ -1179,7 +1206,7 @@ function Schedule({ language = 'English', onNavigate }) {
               onClick={clearBatchSelection}
               disabled={!selectedBatchEntries.length && !showBatchEditor}
             >
-              {language === 'Kyrgyz' ? 'Тазалоо' : 'Clear'}
+              {tr(language, 'Тазалоо', 'Clear')}
             </button>
           </div>
         </div>
@@ -1189,8 +1216,8 @@ function Schedule({ language = 'English', onNavigate }) {
       <StatusBanner
         tone={copyFeedback.type === 'error' ? 'error' : 'success'}
         title={copyFeedback.type === 'error'
-          ? (language === 'Kyrgyz' ? 'Жадыбал жаңыртылган жок' : 'Schedule update blocked')
-          : (language === 'Kyrgyz' ? 'Жадыбал жаңыртылды' : 'Schedule updated')}
+          ? (tr(language, 'Жадыбал жаңыртылган жок', 'Schedule update blocked'))
+          : (tr(language, 'Жадыбал жаңыртылды', 'Schedule updated'))}
         message={copyFeedback.message}
       />
 
@@ -1206,7 +1233,7 @@ function Schedule({ language = 'English', onNavigate }) {
                 </select>
                 <button type="button" className="management-filter-chip" onClick={() => { setSelectedGroup(''); setShowCustomGroupInput(true); }}>{copy.newGroup}</button>
               </div>
-              {usesCustomGroup && <input value={selectedGroup} onChange={(event) => setSelectedGroup(event.target.value)} placeholder={language === 'Kyrgyz' ? 'Мисалы, CYB-23' : 'For example CYB-23'} />}
+              {usesCustomGroup && <input value={selectedGroup} onChange={(event) => setSelectedGroup(event.target.value)} placeholder={tr(language, 'Мисалы, CYB-23', 'For example CYB-23')} />}
             </div>
 
             {groupOptions.length > 0 && (
@@ -1233,7 +1260,7 @@ function Schedule({ language = 'English', onNavigate }) {
                     <option value="" disabled>{subgroupOptions.length ? copy.chooseSubgroup : copy.noSubgroupsYet}</option>
                     {subgroupOptions.map((name) => <option key={name} value={name}>{name}</option>)}
                   </select>
-                  <input value={selectedSubgroup} onChange={(event) => setSelectedSubgroup(event.target.value)} placeholder={language === 'Kyrgyz' ? 'Мисалы, 1-Group' : 'For example 1-Group'} />
+                  <input value={selectedSubgroup} onChange={(event) => setSelectedSubgroup(event.target.value)} placeholder={tr(language, 'Мисалы, 1-Group', 'For example 1-Group')} />
                 </div>
               </div>
             )}
@@ -1390,7 +1417,7 @@ function Schedule({ language = 'English', onNavigate }) {
                         {content}
                       </button>
                       {normalizeCourseId(item.course_id) && <CourseLink className="schedule-course-link course-context-link" courseId={item.course_id} onNavigate={onNavigate}>
-                        {language === 'Kyrgyz' ? 'Курсту ачуу' : 'Open course'}
+                        {tr(language, 'Курсту ачуу', 'Open course')}
                       </CourseLink>}
                       </div>
                     ) : (
@@ -1418,9 +1445,7 @@ function Schedule({ language = 'English', onNavigate }) {
         <EmptyState
           eyebrow={copy.pageTitle}
           title={copy.chooseSubgroupTitle}
-          description={language === 'Kyrgyz'
-            ? 'Подтоп режими бир убакта бир гана подтопту түзөтөт. Жогору жактан тандаңыз же жаңы ат жазыңыз.'
-            : 'Subgroup mode only edits one subgroup at a time. Pick it above or type a new subgroup name.'}
+          description={tr(language, 'Подтоп режими бир убакта бир гана подтопту түзөтөт. Жогору жактан тандаңыз же жаңы ат жазыңыз.', 'Subgroup mode only edits one subgroup at a time. Pick it above or type a new subgroup name.')}
           compact
           className="schedule-empty-state"
         />
@@ -1436,9 +1461,7 @@ function Schedule({ language = 'English', onNavigate }) {
         <EmptyState
           eyebrow={copy.pageTitle}
           title={copy.chooseGroupTitle}
-          description={language === 'Kyrgyz'
-            ? 'Жадыбал торун ачуу үчүн жогору жактан бар топту тандаңыз же жаңы ат жазыңыз.'
-            : 'Select an existing group or type a new group name above to open the timetable grid.'}
+          description={tr(language, 'Жадыбал торун ачуу үчүн жогору жактан бар топту тандаңыз же жаңы ат жазыңыз.', 'Select an existing group or type a new group name above to open the timetable grid.')}
           compact
           className="schedule-empty-state"
         />
@@ -1446,9 +1469,7 @@ function Schedule({ language = 'English', onNavigate }) {
         <EmptyState
           eyebrow={copy.courseFilter}
           title={copy.noLessonsTitle}
-          description={language === 'Kyrgyz'
-            ? 'Учурдагы көрүнүш үчүн толук жадыбалды кайра ачуу үчүн курс чыпкасын тазалаңыз.'
-            : 'Reset the course filter to reopen the full timetable for the current scope.'}
+          description={tr(language, 'Учурдагы көрүнүш үчүн толук жадыбалды кайра ачуу үчүн курс чыпкасын тазалаңыз.', 'Reset the course filter to reopen the full timetable for the current scope.')}
           actionLabel={copy.noLessonsAction}
           onAction={() => setSelectedCourseFilter('')}
           compact
@@ -1536,21 +1557,21 @@ function Schedule({ language = 'English', onNavigate }) {
                 <div className="form-group">
                   <label>{copy.linkedCourse}</label>
                   <select value={batchForm.course_id} onChange={(event) => handleBatchCoursePick(event.target.value)}>
-                    <option value="">{language === 'Kyrgyz' ? 'Ар бир учурдагы курсту сактоо' : 'Keep each current course'}</option>
+                    <option value="">{tr(language, 'Ар бир учурдагы курсту сактоо', 'Keep each current course')}</option>
                     {courseOptions.map((course) => <option key={course.id} value={course.id}>{course.code} - {course.name}</option>)}
                   </select>
                 </div>
                 <div className="form-group">
                   <label>{copy.subjectOverride}</label>
-                  <input value={batchForm.subject} onChange={(event) => setBatchForm((current) => ({ ...current, subject: event.target.value }))} placeholder={language === 'Kyrgyz' ? 'Бош болсо учурдагы предмет сакталат' : 'Keep current subject if empty'} />
+                  <input value={batchForm.subject} onChange={(event) => setBatchForm((current) => ({ ...current, subject: event.target.value }))} placeholder={tr(language, 'Бош болсо учурдагы предмет сакталат', 'Keep current subject if empty')} />
                 </div>
                 <div className="form-group">
                   <label>{copy.teacherOverride}</label>
-                  <input value={batchForm.teacher} onChange={(event) => setBatchForm((current) => ({ ...current, teacher: event.target.value }))} placeholder={language === 'Kyrgyz' ? 'Бош болсо учурдагы окутуучу сакталат' : 'Keep current teacher if empty'} />
+                  <input value={batchForm.teacher} onChange={(event) => setBatchForm((current) => ({ ...current, teacher: event.target.value }))} placeholder={tr(language, 'Бош болсо учурдагы окутуучу сакталат', 'Keep current teacher if empty')} />
                 </div>
                 <div className="form-group">
                   <label>{copy.roomOverride}</label>
-                  <input value={batchForm.room} onChange={(event) => setBatchForm((current) => ({ ...current, room: event.target.value }))} placeholder={language === 'Kyrgyz' ? 'Бош болсо учурдагы аудитория сакталат' : 'Keep current room if empty'} />
+                  <input value={batchForm.room} onChange={(event) => setBatchForm((current) => ({ ...current, room: event.target.value }))} placeholder={tr(language, 'Бош болсо учурдагы аудитория сакталат', 'Keep current room if empty')} />
                 </div>
               </div>
               <div className="form-actions">

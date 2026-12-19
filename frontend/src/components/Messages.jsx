@@ -4,6 +4,8 @@ import { api } from '../api';
 import EmptyState from './EmptyState';
 import StatusBanner from './StatusBanner';
 import { canManageAcademicRecords, hasAdminAccess } from '../roles';
+import { tr, withRussian } from '../i18n';
+import { confirmAction } from './appDialogService';
 
 const EMPTY_FORM = {
   title: '',
@@ -133,6 +135,7 @@ const MESSAGES_COPY = {
     announcementsTitle: 'Билдирүүлөр'
   }
 };
+withRussian(MESSAGES_COPY);
 
 const formatDateTime = (value, locale = 'en-GB', fallback = 'Date unavailable') => {
   if (!value) return fallback;
@@ -404,7 +407,12 @@ function Messages({ user, onUnreadCountChange, locale = 'en-GB', language = 'Eng
   };
 
   const handleDeleteAnnouncement = async (id) => {
-    if (!window.confirm(copy.deleteConfirm)) {
+    const confirmed = await confirmAction({
+      message: copy.deleteConfirm,
+      confirmLabel: copy.delete || tr(language, 'Өчүрүү', 'Delete'),
+      danger: true
+    });
+    if (!confirmed) {
       return;
     }
 
@@ -458,7 +466,7 @@ function Messages({ user, onUnreadCountChange, locale = 'en-GB', language = 'Eng
       <div className="page-header">
         <div>
           <h1>{copy.title}</h1>
-          <p>{language === 'Kyrgyz' ? 'Даректүү билдирүүлөр, inbox эскертүүлөрү жана операциялык жаңыртуулар бир жерде.' : 'Targeted announcements, inbox alerts, and operational updates in one place.'}</p>
+          <p>{tr(language, 'Даректүү билдирүүлөр, inbox эскертүүлөрү жана операциялык жаңыртуулар бир жерде.', 'Targeted announcements, inbox alerts, and operational updates in one place.')}</p>
         </div>
         <div className="portal-actions">
           {refreshing && <span className="management-summary-label">{copy.refreshing}</span>}
@@ -552,7 +560,7 @@ function Messages({ user, onUnreadCountChange, locale = 'en-GB', language = 'Eng
         <div className="messages-toolbar-footer">
           <span className="messages-toolbar-note">
             {activeView === 'announcements' ? copy.announcementsTitle : copy.inboxTitle}: {activeCount} / {activeTotal}
-            {' '}| {language === 'Kyrgyz' ? 'Чыпка' : 'Filter'}: {activeFilterLabel}
+            {' '}| {tr(language, 'Чыпка', 'Filter')}: {activeFilterLabel}
           </span>
           {(activeView === 'announcements' ? hasActiveAnnouncementFilters : hasActiveInboxFilters) && (
             <button

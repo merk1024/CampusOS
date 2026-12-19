@@ -8,7 +8,7 @@ export const DEFAULT_APP_SETTINGS = {
   theme: null
 };
 
-const SUPPORTED_LANGUAGES = ['English', 'Kyrgyz'];
+const SUPPORTED_LANGUAGES = ['English', 'Russian', 'Kyrgyz'];
 
 const LANGUAGE_TO_LOCALE = {
   English: 'en-GB',
@@ -25,19 +25,22 @@ const LANGUAGE_TO_HTML_LANG = {
 const LANGUAGE_LABELS = {
   English: {
     English: 'English',
+    Russian: 'Английский',
     Kyrgyz: 'Англисче'
+  },
+  Russian: {
+    English: 'Русский',
+    Russian: 'Русский',
+    Kyrgyz: 'Орусча'
   },
   Kyrgyz: {
     English: 'Kyrgyz',
+    Russian: 'Кыргызский',
     Kyrgyz: 'Кыргызча'
   }
 };
 
 const normalizeLanguage = (language) => {
-  if (language === 'Russian') {
-    return 'Kyrgyz';
-  }
-
   return SUPPORTED_LANGUAGES.includes(language) ? language : 'English';
 };
 

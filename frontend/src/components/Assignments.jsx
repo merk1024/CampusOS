@@ -5,6 +5,8 @@ import EmptyState from './EmptyState';
 import StatusBanner from './StatusBanner';
 import CourseLink from './CourseLink';
 import { canManageAcademicRecords } from '../roles';
+import { tr, withRussian } from '../i18n';
+import { RU_ASSIGNMENTS } from '../i18n/ruOverrides';
 
 const EMPTY_ASSIGNMENT_FORM = {
   courseId: '',
@@ -136,6 +138,7 @@ const ASSIGNMENTS_COPY = {
     duplicate: 'Көчүрүү'
   }
 };
+withRussian(ASSIGNMENTS_COPY, RU_ASSIGNMENTS);
 
 function getAssignmentFilters(language = 'English') {
   return (ASSIGNMENTS_COPY[language] || ASSIGNMENTS_COPY.English).filters;
@@ -498,7 +501,7 @@ function Assignments({ user, language = 'English', locale = 'en-GB', courseId, o
           {courseAssignments.find(assignment => assignment.course_name)?.course_name || `${copy.composer.course} #${courseId}`}
         </CourseLink>
         <CourseLink page="assignments" onNavigate={onNavigate} className="course-context-link">
-          {language === 'Kyrgyz' ? 'Бардык курстар' : 'All courses'}
+          {tr(language, 'Бардык курстар', 'All courses')}
         </CourseLink>
       </div>}
       <AssignmentSummary assignments={courseAssignments} copy={copy.summary} language={language} />
@@ -571,7 +574,7 @@ function Assignments({ user, language = 'English', locale = 'en-GB', courseId, o
                 </div>
 
                 <details className="academic-details">
-                  <summary>{language === 'Kyrgyz' ? 'Нускама' : 'Instructions'}</summary>
+                  <summary>{tr(language, 'Нускама', 'Instructions')}</summary>
                   <p>{assignment.description || copy.noDescription}</p>
                 </details>
 

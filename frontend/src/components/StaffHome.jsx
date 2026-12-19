@@ -4,6 +4,8 @@ import { getShellCopy } from '../appPreferences';
 import NavigationIcon from '../appShell/NavigationIcon';
 import { nextClasses } from './studentHomeData';
 import './StaffHome.css';
+import { withRussian } from '../i18n';
+import { RU_STAFF_HOME } from '../i18n/ruOverrides';
 
 const COPY = {
   English: {
@@ -25,6 +27,7 @@ const COPY = {
     adminActions: { userManagement: 'Колдонуучуларды башкаруу' }
   }
 };
+withRussian(COPY, RU_STAFF_HOME);
 
 export default function StaffHome({ user, isAdmin, onNavigate, language, locale }) {
   const copy = COPY[language] || COPY.English;

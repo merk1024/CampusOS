@@ -7,7 +7,13 @@ import StudentHome from './StudentHome';
 import { hasAdminAccess, isStudentAccount } from '../roles';
 import StaffHome from './StaffHome';
 
+import { russify, tr } from '../i18n';
+import { RU_DASHBOARD } from '../i18n/ruOverrides';
 function getDashboardCopy(language = 'English') {
+  if (language === 'Russian') {
+    return russify(getDashboardCopy('English'), RU_DASHBOARD);
+  }
+
   if (language === 'Kyrgyz') {
     return {
       firstNameFallback: 'досум',
@@ -519,7 +525,7 @@ function StaffDashboard({ user, onNavigate, locale = 'en-GB', language = 'Englis
         )}
 
         <details className="academic-details staff-analytics">
-          <summary>{language === 'Kyrgyz' ? 'Академиялык аналитика' : 'Academic analytics'}</summary>
+          <summary>{tr(language, 'Академиялык аналитика', 'Academic analytics')}</summary>
           <div className="dashboard-grid">
         <div className="dash-card">
           <div className="card-header">

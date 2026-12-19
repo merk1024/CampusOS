@@ -4,6 +4,7 @@ import { api } from '../api';
 import EmptyState from './EmptyState';
 import StatusBanner from './StatusBanner';
 import { canManageAcademicRecords, hasAdminAccess } from '../roles';
+import { tr, withRussian } from '../i18n';
 
 const EMPTY_FORM = {
   course_id: '',
@@ -159,6 +160,7 @@ const EXAMS_COPY = {
     clearFilters: 'Чыпкаларды тазалоо'
   }
 };
+withRussian(EXAMS_COPY);
 
 function formatExamDate(value, locale = 'en-GB', fallback = 'Not set') {
   if (!value) return fallback;
@@ -456,13 +458,13 @@ function Exams({ user, language = 'English', locale = 'en-GB' }) {
           </div>
           <div className="exam-form-grid">
             <label className="exam-form-field">
-              <span className="exam-form-label">{language === 'Kyrgyz' ? 'Курс' : 'Course'}</span>
+              <span className="exam-form-label">{tr(language, 'Курс', 'Course')}</span>
               <select
                 value={formData.course_id}
                 required={!hasAdminAccess(user)}
                 onChange={(event) => setFormData({ ...formData, course_id: event.target.value })}
               >
-                <option value="">{language === 'Kyrgyz' ? 'Курсту тандаңыз' : 'Select course'}</option>
+                <option value="">{tr(language, 'Курсту тандаңыз', 'Select course')}</option>
                 {courses.map((course) => (
                   <option key={course.id} value={course.id}>{course.name || course.title || course.code || course.id}</option>
                 ))}
@@ -576,7 +578,7 @@ function Exams({ user, language = 'English', locale = 'en-GB' }) {
               <div><strong>{copy.meta.teacher}:</strong> {exam.teacher_name || copy.notSet}</div>
             </div>
             <details className="academic-details">
-              <summary>{language === 'Kyrgyz' ? 'Толук маалымат' : 'More details'}</summary>
+              <summary>{tr(language, 'Толук маалымат', 'More details')}</summary>
               <div className="exam-meta-grid">
                 <div><strong>{copy.meta.semester}:</strong> {exam.semester || copy.notSet}</div>
                 <div><strong>{copy.meta.students}:</strong> {exam.students?.length ? exam.students.join(', ') : copy.notSet}</div>

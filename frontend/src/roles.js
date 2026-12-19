@@ -1,3 +1,5 @@
+import { withRussian } from './i18n';
+
 const isTruthyFlag = (value) => (
   value === true
   || value === 1
@@ -45,6 +47,7 @@ const ROLE_LABELS = {
     user: 'Колдонуучу'
   }
 };
+withRussian(ROLE_LABELS);
 
 export const getRoleLabel = (user, language = 'English') => {
   const labels = ROLE_LABELS[language] || ROLE_LABELS.English;

@@ -6,6 +6,9 @@ import StatusBanner from './components/StatusBanner';
 import CourseLink from './components/CourseLink';
 import { normalizeCourseId } from './appShell/pageRoutes';
 import { canManageAcademicRecords, hasAdminAccess, isStudentAccount } from './roles';
+import { pick, plural, tr, withRussian } from './i18n';
+import { confirmAction, showNotice } from './components/appDialogService';
+import { RU_COURSES } from './i18n/ruOverrides';
 
 const COURSE_DETAILS_KEY = 'course_details_v2';
 const COURSE_FALLBACK_KEY = 'course_cards_v2';
@@ -275,6 +278,7 @@ const COURSES_COPY = {
     }
   }
 };
+withRussian(COURSES_COPY, RU_COURSES);
 
 const store = {
   get(key, fallback = null) {
@@ -493,51 +497,47 @@ function AdminOperationsHub({
   const baseCopy = (COURSES_COPY[language] || COURSES_COPY.English).admin;
   const copy = {
     ...baseCopy,
-    selectionEyebrow: baseCopy.selectionEyebrow || (language === 'Kyrgyz' ? 'Курс тандоосу' : 'Course selection'),
-    overviewReadyTitle: language === 'Kyrgyz' ? 'Операциялык сереп даяр' : 'Operational overview ready',
-    overviewReadyMessage: language === 'Kyrgyz'
-      ? (count) => `CampusOS экспорт жана кароо үчүн ${count} курс сабын даярдады.`
-      : (count) => `CampusOS prepared ${count} course row${count === 1 ? '' : 's'} for export and review.`,
-    failedOverviewTitle: language === 'Kyrgyz' ? 'Операциялык серепти жүктөө ишке ашкан жок' : 'Failed to load operational overview',
-    failedOverviewMessage: language === 'Kyrgyz'
-      ? 'CampusOS курс операциялары боюнча отчетту даярдай алган жок.'
-      : 'CampusOS could not prepare the course operations report.',
-    noSelectionTitle: language === 'Kyrgyz' ? 'Курс тандалган жок' : 'No course selection',
-    noSelectionAssignMessage: language === 'Kyrgyz'
-      ? 'Окутуучуну дайындоодон мурда жок дегенде бир курс картасын тандаңыз.'
-      : 'Select at least one course card before assigning a teacher.',
-    noSelectionEnrollMessage: language === 'Kyrgyz'
-      ? 'Студенттерди каттоодон мурда бир же бир нече курс картасын тандаңыз.'
-      : 'Select one or more course cards before enrolling students.',
-    studentListEmptyTitle: language === 'Kyrgyz' ? 'Студенттер тизмеси бош' : 'Student list is empty',
-    studentListEmptyMessage: language === 'Kyrgyz'
-      ? 'Топтук каттоо үчүн студенттин email дарегин же ID санын чаптаңыз.'
-      : 'Paste student emails or student IDs to process bulk enrollment.',
-    teacherUpdatedTitle: language === 'Kyrgyz' ? 'Окутуучу дайындоосу жаңыртылды' : 'Teacher assignment updated',
-    teacherUpdatedMessage: language === 'Kyrgyz'
-      ? (updated, missing) => `${updated} тандалган курс картасы жаңыртылды.${missing ? ` Жетишпегени: ${missing}.` : ''}`
-      : (updated, missing) => `${updated} selected course card(s) were updated.${missing ? ` Missing: ${missing}.` : ''}`,
-    teacherAssignedToast: language === 'Kyrgyz' ? 'Окутуучу тандалган курстарга дайындалды' : 'Teacher assigned to selected courses',
-    teacherClearedToast: language === 'Kyrgyz' ? 'Окутуучу тандалган курстардан алынды' : 'Teacher cleared from selected courses',
-    teacherFailedTitle: language === 'Kyrgyz' ? 'Топтук окутуучу дайындоосу ишке ашкан жок' : 'Bulk teacher assignment failed',
-    teacherFailedMessage: language === 'Kyrgyz' ? 'CampusOS окутуучуларды жаңырта алган жок.' : 'CampusOS could not update teacher assignments.',
-    bulkEnrollmentDoneTitle: language === 'Kyrgyz' ? 'Топтук каттоо аяктады' : 'Bulk enrollment completed',
-    bulkEnrollmentDoneMessage: language === 'Kyrgyz'
-      ? (created, skipped, missing) => `${created} жаңы каттоо түзүлдү, ${skipped} мурунтан бар эле.${missing ? ` Табылбаган студенттер: ${missing}.` : ''}`
-      : (created, skipped, missing) => `${created} new enrollment(s) were created, ${skipped} were already present.${missing ? ` Missing students: ${missing}.` : ''}`,
-    bulkEnrollmentProcessedToast: language === 'Kyrgyz' ? 'Топтук каттоо иштетилди' : 'Bulk enrollment processed',
-    bulkEnrollmentFailedTitle: language === 'Kyrgyz' ? 'Топтук каттоо ишке ашкан жок' : 'Bulk enrollment failed',
-    bulkEnrollmentFailedMessage: language === 'Kyrgyz' ? 'CampusOS каттоо топтомун иштете алган жок.' : 'CampusOS could not process the enrollment batch.',
-    overviewExportFailedTitle: language === 'Kyrgyz' ? 'Серепти экспорттоо ишке ашкан жок' : 'Overview export failed',
-    overviewExportFailedMessage: language === 'Kyrgyz' ? 'CampusOS операциялык серепти экспорттой алган жок.' : 'CampusOS could not export the operations overview.',
-    rosterCourseRequiredTitle: language === 'Kyrgyz' ? 'Тизмени экспорттоо үчүн курс тандалган жок' : 'No course selected for roster export',
-    rosterCourseRequiredMessage: language === 'Kyrgyz' ? 'Академиялык тизмени экспорттоодон мурда курсту тандаңыз.' : 'Choose a course before exporting its academic list.',
-    rosterExportedToast: language === 'Kyrgyz'
-      ? (courseName) => `${courseName} үчүн академиялык тизме экспорттолду`
-      : (courseName) => `Academic list exported for ${courseName}`,
-    rosterExportFailedTitle: language === 'Kyrgyz' ? 'Тизмени экспорттоо ишке ашкан жок' : 'Roster export failed',
-    rosterExportFailedMessage: language === 'Kyrgyz' ? 'CampusOS тандалган академиялык тизмени экспорттой алган жок.' : 'CampusOS could not export the selected academic list.',
-    selectedCourseFallback: language === 'Kyrgyz' ? 'тандалган курс' : 'selected course'
+    selectionEyebrow: baseCopy.selectionEyebrow || (tr(language, 'Курс тандоосу', 'Course selection')),
+    overviewReadyTitle: tr(language, 'Операциялык сереп даяр', 'Operational overview ready'),
+    overviewReadyMessage: pick(language,
+      (count) => `CampusOS prepared ${count} course row${count === 1 ? '' : 's'} for export and review.`,
+      (count) => `CampusOS экспорт жана кароо үчүн ${count} курс сабын даярдады.`,
+      (count) => `CampusOS подготовил ${count} ${plural(count, 'строку', 'строки', 'строк')} курсов для выгрузки и проверки.`),
+    failedOverviewTitle: tr(language, 'Операциялык серепти жүктөө ишке ашкан жок', 'Failed to load operational overview'),
+    failedOverviewMessage: tr(language, 'CampusOS курс операциялары боюнча отчетту даярдай алган жок.', 'CampusOS could not prepare the course operations report.'),
+    noSelectionTitle: tr(language, 'Курс тандалган жок', 'No course selection'),
+    noSelectionAssignMessage: tr(language, 'Окутуучуну дайындоодон мурда жок дегенде бир курс картасын тандаңыз.', 'Select at least one course card before assigning a teacher.'),
+    noSelectionEnrollMessage: tr(language, 'Студенттерди каттоодон мурда бир же бир нече курс картасын тандаңыз.', 'Select one or more course cards before enrolling students.'),
+    studentListEmptyTitle: tr(language, 'Студенттер тизмеси бош', 'Student list is empty'),
+    studentListEmptyMessage: tr(language, 'Топтук каттоо үчүн студенттин email дарегин же ID санын чаптаңыз.', 'Paste student emails or student IDs to process bulk enrollment.'),
+    teacherUpdatedTitle: tr(language, 'Окутуучу дайындоосу жаңыртылды', 'Teacher assignment updated'),
+    teacherUpdatedMessage: pick(language,
+      (updated, missing) => `${updated} selected course card(s) were updated.${missing ? ` Missing: ${missing}.` : ''}`,
+      (updated, missing) => `${updated} тандалган курс картасы жаңыртылды.${missing ? ` Жетишпегени: ${missing}.` : ''}`,
+      (updated, missing) => `Обновлено выбранных карточек: ${updated}.${missing ? ` Не найдены: ${missing}.` : ''}`),
+    teacherAssignedToast: tr(language, 'Окутуучу тандалган курстарга дайындалды', 'Teacher assigned to selected courses'),
+    teacherClearedToast: tr(language, 'Окутуучу тандалган курстардан алынды', 'Teacher cleared from selected courses'),
+    teacherFailedTitle: tr(language, 'Топтук окутуучу дайындоосу ишке ашкан жок', 'Bulk teacher assignment failed'),
+    teacherFailedMessage: tr(language, 'CampusOS окутуучуларды жаңырта алган жок.', 'CampusOS could not update teacher assignments.'),
+    bulkEnrollmentDoneTitle: tr(language, 'Топтук каттоо аяктады', 'Bulk enrollment completed'),
+    bulkEnrollmentDoneMessage: pick(language,
+      (created, skipped, missing) => `${created} new enrollment(s) were created, ${skipped} were already present.${missing ? ` Missing students: ${missing}.` : ''}`,
+      (created, skipped, missing) => `${created} жаңы каттоо түзүлдү, ${skipped} мурунтан бар эле.${missing ? ` Табылбаган студенттер: ${missing}.` : ''}`,
+      (created, skipped, missing) => `Новых записей: ${created}, уже были записаны: ${skipped}.${missing ? ` Не найдены студенты: ${missing}.` : ''}`),
+    bulkEnrollmentProcessedToast: tr(language, 'Топтук каттоо иштетилди', 'Bulk enrollment processed'),
+    bulkEnrollmentFailedTitle: tr(language, 'Топтук каттоо ишке ашкан жок', 'Bulk enrollment failed'),
+    bulkEnrollmentFailedMessage: tr(language, 'CampusOS каттоо топтомун иштете алган жок.', 'CampusOS could not process the enrollment batch.'),
+    overviewExportFailedTitle: tr(language, 'Серепти экспорттоо ишке ашкан жок', 'Overview export failed'),
+    overviewExportFailedMessage: tr(language, 'CampusOS операциялык серепти экспорттой алган жок.', 'CampusOS could not export the operations overview.'),
+    rosterCourseRequiredTitle: tr(language, 'Тизмени экспорттоо үчүн курс тандалган жок', 'No course selected for roster export'),
+    rosterCourseRequiredMessage: tr(language, 'Академиялык тизмени экспорттоодон мурда курсту тандаңыз.', 'Choose a course before exporting its academic list.'),
+    rosterExportedToast: pick(language,
+      (courseName) => `Academic list exported for ${courseName}`,
+      (courseName) => `${courseName} үчүн академиялык тизме экспорттолду`,
+      (courseName) => `Список курса «${courseName}» выгружен`),
+    rosterExportFailedTitle: tr(language, 'Тизмени экспорттоо ишке ашкан жок', 'Roster export failed'),
+    rosterExportFailedMessage: tr(language, 'CampusOS тандалган академиялык тизмени экспорттой алган жок.', 'CampusOS could not export the selected academic list.'),
+    selectedCourseFallback: tr(language, 'тандалган курс', 'selected course')
   };
   const [selectedCourseIds, setSelectedCourseIds] = useState([]);
   const [teacherId, setTeacherId] = useState('');
@@ -952,9 +952,9 @@ function Card({ course, enrolled, progress, isStudent, onOpen, onEnroll, onUnenr
   const baseCopy = (COURSES_COPY[language] || COURSES_COPY.English).card;
   const copy = {
     ...baseCopy,
-    creditsShort: baseCopy.creditsShort || (language === 'Kyrgyz' ? 'кр' : 'cr'),
-    leave: baseCopy.leave || (language === 'Kyrgyz' ? 'Чыгуу' : 'Leave'),
-    enroll: baseCopy.enroll || (language === 'Kyrgyz' ? 'Катталуу' : 'Enroll')
+    creditsShort: baseCopy.creditsShort || (tr(language, 'кр', 'cr')),
+    leave: baseCopy.leave || (tr(language, 'Чыгуу', 'Leave')),
+    enroll: baseCopy.enroll || (tr(language, 'Катталуу', 'Enroll'))
   };
 
   return (
@@ -1002,15 +1002,15 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
   const baseCopy = (COURSES_COPY[language] || COURSES_COPY.English).detail;
   const copy = {
     ...baseCopy,
-    code: baseCopy.code || (language === 'Kyrgyz' ? 'Код' : 'Code'),
-    creditsField: baseCopy.creditsField || (language === 'Kyrgyz' ? 'Кредиттер' : 'Credits'),
-    name: baseCopy.name || (language === 'Kyrgyz' ? 'Аталышы' : 'Name'),
-    semester: baseCopy.semester || (language === 'Kyrgyz' ? 'Семестр' : 'Semester'),
-    teacher: baseCopy.teacher || (language === 'Kyrgyz' ? 'Окутуучу' : 'Teacher'),
-    cancel: baseCopy.cancel || (language === 'Kyrgyz' ? 'Жокко чыгаруу' : 'Cancel'),
-    failedUpdate: baseCopy.failedUpdate || (language === 'Kyrgyz' ? 'Курсту жаңыртуу ишке ашкан жок' : 'Failed to update course'),
-    failedDelete: baseCopy.failedDelete || (language === 'Kyrgyz' ? 'Курсту өчүрүү ишке ашкан жок' : 'Failed to delete course'),
-    deleteConfirm: baseCopy.deleteConfirm || ((name) => (language === 'Kyrgyz' ? `"${name}" курсун өчүрөсүзбү?` : `Delete course "${name}"?`))
+    code: baseCopy.code || (tr(language, 'Код', 'Code')),
+    creditsField: baseCopy.creditsField || (tr(language, 'Кредиттер', 'Credits')),
+    name: baseCopy.name || (tr(language, 'Аталышы', 'Name')),
+    semester: baseCopy.semester || (tr(language, 'Семестр', 'Semester')),
+    teacher: baseCopy.teacher || (tr(language, 'Окутуучу', 'Teacher')),
+    cancel: baseCopy.cancel || (tr(language, 'Жокко чыгаруу', 'Cancel')),
+    failedUpdate: baseCopy.failedUpdate || (tr(language, 'Курсту жаңыртуу ишке ашкан жок', 'Failed to update course')),
+    failedDelete: baseCopy.failedDelete || (tr(language, 'Курсту өчүрүү ишке ашкан жок', 'Failed to delete course')),
+    deleteConfirm: baseCopy.deleteConfirm || pick(language, (name) => `Delete course "${name}"?`, (name) => `"${name}" курсун өчүрөсүзбү?`, (name) => `Удалить курс «${name}»?`)
   };
   const [tab, setTab] = useState('syllabus');
   const [progress, setProgress] = useState(() => db.progress.get(userId, course.id));
@@ -1069,9 +1069,7 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
         if (serverEmpty && hasLocalDraft && content.canEdit) {
           // One-time upload of notes that earlier versions kept only in this browser.
           content = await api.saveCourseContent(serverContentId, { topics: localTopics, materials: localMaterials });
-          notice = language === 'Kyrgyz'
-            ? 'Бул браузердеги темалар жана материалдар серверге жүктөлдү.'
-            : 'Topics and materials saved in this browser were uploaded to the server.';
+          notice = tr(language, 'Бул браузердеги темалар жана материалдар серверге жүктөлдү.', 'Topics and materials saved in this browser were uploaded to the server.');
         }
         if (cancelled) return;
         const hydrated = enhanceCourse({ ...course, topics: content.topics, materials: content.materials }, language);
@@ -1095,8 +1093,8 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
 
   const saveContent = async ({ topics = currentCourse.topics, materials = currentCourse.materials }) => {
     if (!serverContentId) {
-      syncCourse({ ...currentCourse, topics, materials });
-      return true;
+      showNotice({ message: tr(language, 'Курстун мазмунун сервер жеткиликтүү болгондо гана өзгөртүүгө болот.', 'Course content can only be edited while the server is available.') });
+      return false;
     }
     try {
       const saved = await api.saveCourseContent(serverContentId, { topics, materials });
@@ -1110,7 +1108,7 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
       setContentNotice('');
       return true;
     } catch (error) {
-      window.alert(error.message || 'Failed to save course content');
+      showNotice({ message: error.message || tr(language, 'Курстун мазмунун сактоо ишке ашкан жок', 'Failed to save course content') });
       return false;
     }
   };
@@ -1142,34 +1140,32 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
         materials: currentCourse.materials
       });
     } catch (error) {
-      if (!isConnectionError(error)) {
-        window.alert(error.message || copy.failedUpdate);
-        return;
-      }
-
-      console.error('Failed to update course in API, saving locally:', error);
-      syncCourse({
-        ...currentCourse,
-        ...payload
+      showNotice({
+        title: copy.failedUpdate,
+        message: isConnectionError(error) ? tr(language, 'Сервер жеткиликсиз, өзгөртүү сакталган жок. Байланыш калыбына келгенде кайра аракет кылыңыз.', 'The server is unavailable, so the change was not saved. Try again when the connection is back.') : (error.message || copy.failedUpdate)
       });
+      return;
     }
 
     setShowCourseForm(false);
   };
 
   const deleteCourse = async () => {
-    const confirmed = window.confirm(copy.deleteConfirm(currentCourse.name));
+    const confirmed = await confirmAction({
+      message: copy.deleteConfirm(currentCourse.name),
+      confirmLabel: tr(language, 'Өчүрүү', 'Delete'),
+      danger: true
+    });
     if (!confirmed) return;
 
     try {
       await api.deleteCourse(currentCourse.id);
     } catch (error) {
-      if (!isConnectionError(error)) {
-        window.alert(error.message || copy.failedDelete);
-        return;
-      }
-
-      console.error('Failed to delete course in API, deleting locally:', error);
+      showNotice({
+        title: copy.failedDelete,
+        message: isConnectionError(error) ? tr(language, 'Сервер жеткиликсиз, өзгөртүү сакталган жок. Байланыш калыбына келгенде кайра аракет кылыңыз.', 'The server is unavailable, so the change was not saved. Try again when the connection is back.') : (error.message || copy.failedDelete)
+      });
+      return;
     }
 
     removeCourseDetailStore(getCourseKey(currentCourse));
@@ -1293,7 +1289,7 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
           </button>
         ))}
         {linkedCourseId && <CourseLink page="assignments" courseId={linkedCourseId} onNavigate={onNavigate} className="course-context-link">
-          {language === 'Kyrgyz' ? 'Курстун тапшырмалары' : 'Course assignments'}
+          {tr(language, 'Курстун тапшырмалары', 'Course assignments')}
         </CourseLink>}
 
         {userRole === 'student' && (
@@ -1304,7 +1300,7 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
       </div>
 
       <div className="cd-body">
-        {contentState === 'loading' && <StatusBanner tone="info" message={language === 'Kyrgyz' ? 'Курстун мазмуну жүктөлүүдө...' : 'Loading course content...'} />}
+        {contentState === 'loading' && <StatusBanner tone="info" message={tr(language, 'Курстун мазмуну жүктөлүүдө...', 'Loading course content...')} />}
         {contentNotice && <StatusBanner tone={contentState === 'error' ? 'error' : 'success'} message={contentNotice} />}
         {canEdit && showCourseForm && (
           <form className="cd-inline-form" onSubmit={saveCourseMeta}>
@@ -1496,16 +1492,12 @@ export default function CoursesPage({ user, language = 'English', courseId, onNa
   const courseCopy = COURSES_COPY[language] || COURSES_COPY.English;
   const mainCopy = {
     ...courseCopy.main,
-    offlineTitle: courseCopy.main.offlineTitle || (language === 'Kyrgyz' ? 'Оффлайн каталог режими' : 'Offline catalog mode'),
-    offlineMessage: courseCopy.main.offlineMessage || (language === 'Kyrgyz' ? 'CampusOS локалдык сакталган курс каталогун колдонуп жатат, анткени API азыр жеткиликсиз.' : 'CampusOS is using the locally cached course catalog because the API is currently unavailable.'),
-    formIncompleteTitle: courseCopy.main.formIncompleteTitle || (language === 'Kyrgyz' ? 'Курс формасы толук эмес' : 'Course form is incomplete'),
-    formIncompleteMessage: courseCopy.main.formIncompleteMessage || (language === 'Kyrgyz' ? 'Карта түзүлүшү үчүн курс коду менен курс аталышы милдеттүү.' : 'Course code and course title are required before a card can be created.'),
-    requiredToast: courseCopy.main.requiredToast || (language === 'Kyrgyz' ? 'Код менен аталыш талап кылынат' : 'Code and title are required'),
-    createdToast: courseCopy.main.createdToast || (language === 'Kyrgyz' ? 'Курс картасы түзүлдү' : 'Course card created'),
-    savedLocallyTitle: courseCopy.main.savedLocallyTitle || (language === 'Kyrgyz' ? 'Жергиликтүү сакталды' : 'Saved locally'),
-    savedLocallyMessage: courseCopy.main.savedLocallyMessage || (language === 'Kyrgyz' ? 'API азыр жеткиликсиз болгондуктан, жаңы курс картасы жергиликтүү сакталды.' : 'The new course card was stored locally because the API is unavailable right now.'),
-    savedLocallyToast: courseCopy.main.savedLocallyToast || (language === 'Kyrgyz' ? 'Курс картасы жергиликтүү сакталды' : 'Course card saved locally'),
-    localTeacher: courseCopy.main.localTeacher || (language === 'Kyrgyz' ? 'Жергиликтүү окутуучу' : 'Local teacher')
+    offlineTitle: courseCopy.main.offlineTitle || (tr(language, 'Сервер жеткиликсиз', 'Server unavailable')),
+    offlineMessage: courseCopy.main.offlineMessage || (tr(language, 'Сервер жеткиликсиз, ошондуктан сакталган курс каталогу көрүү үчүн гана көрсөтүлдү. Сервер жооп бергенче өзгөртүүлөр сакталбайт.', 'The server is unavailable, so a saved copy of the course catalog is shown for viewing only. Changes will not be saved until the server responds.')),
+    formIncompleteTitle: courseCopy.main.formIncompleteTitle || (tr(language, 'Курс формасы толук эмес', 'Course form is incomplete')),
+    formIncompleteMessage: courseCopy.main.formIncompleteMessage || (tr(language, 'Карта түзүлүшү үчүн курс коду менен курс аталышы милдеттүү.', 'Course code and course title are required before a card can be created.')),
+    requiredToast: courseCopy.main.requiredToast || (tr(language, 'Код менен аталыш талап кылынат', 'Code and title are required')),
+    createdToast: courseCopy.main.createdToast || (tr(language, 'Курс картасы түзүлдү', 'Course card created')),
   };
   const [courses, setCourses] = useState([]);
   const [enrolled, setEnrolled] = useState([]);
@@ -1524,10 +1516,6 @@ export default function CoursesPage({ user, language = 'English', courseId, onNa
   const canManage = canManageAcademicRecords(user);
   const isAdmin = hasAdminAccess(user);
   const userId = user?.id || 'guest';
-  const teacherLookup = teacherOptions.reduce((lookup, teacher) => {
-    lookup[String(teacher.id)] = teacher.name;
-    return lookup;
-  }, {});
 
   const loadCourses = useCallback(async () => {
     setLoading(true);
@@ -1670,12 +1658,11 @@ export default function CoursesPage({ user, language = 'English', courseId, onNa
         setEnrolled((current) => [...new Set([...current, courseId])]);
       }
       db.enrollments.add(userId, courseId);
-      show('Course added to your list');
+      show(tr(language, 'Курс тизмеңизге кошулду', 'Course added to your list'));
     } catch (error) {
-      console.error('Failed to enroll from API, saving locally:', error);
-      db.enrollments.add(userId, courseId);
-      setEnrolled((current) => [...new Set([...current, courseId])]);
-      show('Course added locally');
+      show(isConnectionError(error)
+        ? tr(language, 'Сервер жеткиликсиз, өзгөртүү сакталган жок. Байланыш калыбына келгенде кайра аракет кылыңыз.', 'The server is unavailable, so the change was not saved. Try again when the connection is back.')
+        : (error.message || tr(language, 'Курска катталуу ишке ашкан жок', 'Could not enroll in the course')), 'error');
     }
   };
 
@@ -1684,12 +1671,11 @@ export default function CoursesPage({ user, language = 'English', courseId, onNa
       await api.unenrollFromCourse(courseId);
       await loadEnrolledCourses();
       db.enrollments.remove(userId, courseId);
-      show('Course removed');
+      show(tr(language, 'Курс тизмеден алынды', 'Course removed'));
     } catch (error) {
-      console.error('Failed to unenroll from API, updating locally:', error);
-      db.enrollments.remove(userId, courseId);
-      setEnrolled((current) => current.filter((value) => value !== courseId));
-      show('Course removed locally');
+      show(isConnectionError(error)
+        ? tr(language, 'Сервер жеткиликсиз, өзгөртүү сакталган жок. Байланыш калыбына келгенде кайра аракет кылыңыз.', 'The server is unavailable, so the change was not saved. Try again when the connection is back.')
+        : (error.message || tr(language, 'Курстан чыгуу ишке ашкан жок', 'Could not leave the course')), 'error');
     }
   };
 
@@ -1727,31 +1713,11 @@ export default function CoursesPage({ user, language = 'English', courseId, onNa
         onNavigate('courses', { courseId: created.id });
       }
     } catch (error) {
-      console.error('Failed to create course in API, saving locally:', error);
-      const localCourse = enhanceCourse({
-        id: Date.now(),
-        localOnly: true,
-        ...payload,
-        teacher_id: payload.teacher_id || null,
-        teacher_name: isAdmin
-          ? (teacherLookup[String(payload.teacher_id)] || courseCopy.teacherNotAssigned)
-          : (user?.name || user?.email || mainCopy.localTeacher),
-        teacher: isAdmin
-          ? (teacherLookup[String(payload.teacher_id)] || courseCopy.teacherNotAssigned)
-          : (user?.name || user?.email || mainCopy.localTeacher)
-      }, language);
-      const nextCourses = replaceCourse(courses, localCourse);
-      db.courses.save(nextCourses);
-      setCourses(nextCourses);
-      setShowCreateForm(false);
-      setForm(DEFAULT_CREATE_FORM);
-      setStatusBanner({
-        tone: 'info',
-        title: mainCopy.savedLocallyTitle,
-        message: mainCopy.savedLocallyMessage
-      });
-      show(mainCopy.savedLocallyToast);
-      setLocalDetailId(localCourse.id);
+      const message = isConnectionError(error)
+        ? tr(language, 'Сервер жеткиликсиз, өзгөртүү сакталган жок. Байланыш калыбына келгенде кайра аракет кылыңыз.', 'The server is unavailable, so the change was not saved. Try again when the connection is back.')
+        : (error.message || tr(language, 'Курсту түзүү ишке ашкан жок', 'Could not create the course'));
+      setStatusBanner({ tone: 'error', title: tr(language, 'Курс түзүлгөн жок', 'Could not create the course'), message });
+      show(message, 'error');
     }
   };
 
@@ -1789,8 +1755,8 @@ export default function CoursesPage({ user, language = 'English', courseId, onNa
 
   if (courseId && !loading) {
     return <EmptyState eyebrow={mainCopy.title}
-      title={language === 'Kyrgyz' ? 'Курс жеткиликсиз' : 'Course not available'}
-      description={language === 'Kyrgyz' ? 'Курс табылган жок же каталог жүктөлгөн жок.' : 'This course could not be found in the current catalog.'}
+      title={tr(language, 'Курс жеткиликсиз', 'Course not available')}
+      description={tr(language, 'Курс табылган жок же каталог жүктөлгөн жок.', 'This course could not be found in the current catalog.')}
       actionLabel={mainCopy.openCatalog} onAction={closeCourse} />;
   }
 

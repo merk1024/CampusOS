@@ -34,6 +34,7 @@ import useMessageNotifications from './appShell/useMessageNotifications';
 import useMobileSidebarLock from './appShell/useMobileSidebarLock';
 import usePageNavigation from './appShell/usePageNavigation';
 
+import AppDialogHost from './components/AppDialog';
 export default function App() {
   const [appSettings, setAppSettings] = useState(() => resolveAppSettings(readAppSettings()));
   const [user, setUser] = useState(null);
@@ -252,6 +253,7 @@ export default function App() {
         </main>
       </div>
       <Footer theme={theme} language={appSettings.language} onNavigate={handleNavigate} />
+      <AppDialogHost language={appSettings.language} />
     </div>
   );
 }
