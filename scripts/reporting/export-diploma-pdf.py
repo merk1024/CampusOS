@@ -169,7 +169,7 @@ text = '\n'.join(page.extract_text() for page in reader.pages)
 required_text = ['Abdusaitov Erbol', 'Эрмек Досжанов', '240141052',
                  'Университетти башкаруу', 'Проектирование и разработка']
 if SOURCE.name == 'DIPLOMA_PREDEFENSE_DRAFT.md':
-    required_text += ['FR-04', 'UX-02', 'MOB-01', '2,89', '3,89',
+    required_text += ['FR-04', 'UX-02', 'MOB-01', '2,82', '4,09',
                      'Протокол оценки удобства', 'Приложение A']
 for required in required_text:
     assert required in text, required
