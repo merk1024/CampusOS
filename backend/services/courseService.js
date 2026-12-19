@@ -141,11 +141,35 @@ const assertCourseAccess = (requester, course) => {
   }
 };
 
+const countJsonItems = (value) => {
+  try {
+    const parsed = JSON.parse(value || '[]');
+    return Array.isArray(parsed) ? parsed.length : 0;
+  } catch {
+    return 0;
+  }
+};
+
+// The catalog shows only how many topics and materials a course has; the
+// content itself stays behind GET /api/courses/:id/content and its access rules.
 async function listCourses() {
-  return db.all(`
-    ${COURSE_SELECT}
+  const rows = await db.all(`
+    SELECT
+      c.*,
+      u.name as teacher_name,
+      u.email as teacher_email,
+      cc.topics AS content_topics,
+      cc.materials AS content_materials
+    FROM courses c
+    LEFT JOIN users u ON c.teacher_id = u.id
+    LEFT JOIN course_content cc ON cc.course_id = c.id
     ORDER BY c.created_at DESC
   `);
+  return rows.map(({ content_topics: topics, content_materials: materials, ...course }) => ({
+    ...course,
+    topics_count: countJsonItems(topics),
+    materials_count: countJsonItems(materials)
+  }));
 }
 
 async function getCourseById(courseId) {

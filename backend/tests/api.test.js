@@ -1642,6 +1642,13 @@ test('course topics and materials are stored on the server with access control',
   assert.equal(visible.body.canEdit, false);
   assert.deepEqual(visible.body.topics, content.topics);
 
+  // The course list exposes only counts, so catalog cards stay accurate without leaking content.
+  const list = await request('/api/courses', { headers: authHeaders(student.token) });
+  const listed = (list.body.courses || list.body).find((item) => Number(item.id) === Number(course.id));
+  assert.equal(listed.topics_count, 1);
+  assert.equal(listed.materials_count, 1);
+  assert.equal(listed.topics, undefined);
+
   const adminView = await request(route, { headers: authHeaders(admin.token) });
   assert.equal(adminView.body.canEdit, true);
   const audit = await db.get(

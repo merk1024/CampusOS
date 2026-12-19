@@ -7,8 +7,8 @@ import './SecurityCenter.css';
 
 const EMPTY_FILTERS = { source: 'events', q: '', action: '', from: '', to: '' };
 const COPY = {
-  English: { title: 'Security Center', subtitle: 'Review access events and academic changes.', events: 'Events', grades: 'Grade history', attendance: 'Attendance history', user: 'User name or email', action: 'Action', from: 'From', to: 'To', apply: 'Apply filters', reset: 'Reset', loading: 'Loading audit...', empty: 'No matching records.', time: 'Time', actor: 'Actor', change: 'Event or change', previous: 'Previous', next: 'Next', denied: 'Administrator access required.', failed: 'Could not load audit records.', system: 'System / anonymous', showing: 'Records' },
-  Kyrgyz: { title: 'Коопсуздук борбору', subtitle: 'Кирүү окуялары жана академиялык өзгөрүүлөр.', events: 'Окуялар', grades: 'Баалардын тарыхы', attendance: 'Катышуунун тарыхы', user: 'Аты же email', action: 'Аракет', from: 'Башталышы', to: 'Аягы', apply: 'Чыпкалоо', reset: 'Тазалоо', loading: 'Журнал жүктөлүүдө...', empty: 'Жазуулар табылган жок.', time: 'Убакыт', actor: 'Колдонуучу', change: 'Окуя же өзгөрүү', previous: 'Мурунку', next: 'Кийинки', denied: 'Администратордун уруксаты керек.', failed: 'Журнал жүктөлгөн жок.', system: 'Система / белгисиз', showing: 'Жазуулар' }
+  English: { title: 'Security Center', subtitle: 'Review access events and academic changes.', source: 'Record type', events: 'Events', grades: 'Grade history', attendance: 'Attendance history', user: 'User name or email', action: 'Action', from: 'From', to: 'To', apply: 'Apply filters', reset: 'Reset', loading: 'Loading audit...', empty: 'No matching records.', time: 'Time', actor: 'Actor', change: 'Event or change', previous: 'Previous', next: 'Next', denied: 'Administrator access required.', failed: 'Could not load audit records.', system: 'System / anonymous', showing: 'Records' },
+  Kyrgyz: { title: 'Коопсуздук борбору', subtitle: 'Кирүү окуялары жана академиялык өзгөрүүлөр.', source: 'Жазуунун түрү', events: 'Окуялар', grades: 'Баалардын тарыхы', attendance: 'Катышуунун тарыхы', user: 'Аты же email', action: 'Аракет', from: 'Башталышы', to: 'Аягы', apply: 'Чыпкалоо', reset: 'Тазалоо', loading: 'Журнал жүктөлүүдө...', empty: 'Жазуулар табылган жок.', time: 'Убакыт', actor: 'Колдонуучу', change: 'Окуя же өзгөрүү', previous: 'Мурунку', next: 'Кийинки', denied: 'Администратордун уруксаты керек.', failed: 'Журнал жүктөлгөн жок.', system: 'Система / белгисиз', showing: 'Жазуулар' }
 };
 
 export default function SecurityCenter({ user, language = 'English', locale = 'en-GB' }) {
@@ -46,14 +46,14 @@ export default function SecurityCenter({ user, language = 'English', locale = 'e
     <form className="portal-section-card security-filters" onSubmit={event => {
       event.preventDefault(); load(draft, 0);
     }}>
-      <label>{copy.title}<select name="source" value={draft.source} onChange={update}>
+      <label>{copy.source}<select name="source" value={draft.source} onChange={update}>
         <option value="events">{copy.events}</option><option value="grades">{copy.grades}</option><option value="attendance">{copy.attendance}</option>
       </select></label>
       <label>{copy.user}<input name="q" value={draft.q} onChange={update} maxLength={100} /></label>
       <label>{copy.action}<input name="action" value={draft.action} onChange={update} maxLength={60} placeholder="login / access-denied / updated" /></label>
       <label>{copy.from}<input type="date" name="from" value={draft.from} onChange={update} /></label>
       <label>{copy.to}<input type="date" name="to" value={draft.to} min={draft.from || undefined} onChange={update} /></label>
-      <div className="portal-actions"><button className="btn-primary" disabled={loading}>{copy.apply}</button>
+      <div className="portal-actions security-filter-actions"><button className="btn-primary" disabled={loading}>{copy.apply}</button>
         <button type="button" className="btn-secondary" onClick={() => { setDraft(EMPTY_FILTERS); load(EMPTY_FILTERS, 0); }}>{copy.reset}</button></div>
     </form>
     {error && <p role="alert">{copy.failed} {error}</p>}

@@ -158,10 +158,11 @@ const GRADES_COPY = {
 };
 
 function getGradeColor(grade) {
-  if (grade >= 90) return '#10b981';
-  if (grade >= 80) return '#3b82f6';
-  if (grade >= 70) return '#f59e0b';
-  return '#ef4444';
+  // Dark shades keep the score readable on its tinted badge (WCAG AA).
+  if (grade >= 90) return '#047857';
+  if (grade >= 80) return '#1d4ed8';
+  if (grade >= 70) return '#92400e';
+  return '#b91c1c';
 }
 
 function getLetterGrade(grade) {

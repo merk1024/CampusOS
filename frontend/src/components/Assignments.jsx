@@ -148,7 +148,7 @@ function getAssignmentStatus(dueDate, language = 'English') {
     return {
       key: 'unscheduled',
       label: statusCopy.unscheduled,
-      accent: '#64748b'
+      accent: '#475569'
     };
   }
 
@@ -156,18 +156,18 @@ function getAssignmentStatus(dueDate, language = 'English') {
   const diffDays = Math.ceil((parsed.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 
   if (diffDays < 0) {
-    return { key: 'overdue', label: statusCopy.overdue, accent: '#ef4444' };
+    return { key: 'overdue', label: statusCopy.overdue, accent: '#b91c1c' };
   }
 
   if (diffDays === 0) {
-    return { key: 'today', label: statusCopy.today, accent: '#f97316' };
+    return { key: 'today', label: statusCopy.today, accent: '#c2410c' };
   }
 
   if (diffDays <= 3) {
-    return { key: 'due-soon', label: statusCopy.dueSoon, accent: '#f59e0b' };
+    return { key: 'due-soon', label: statusCopy.dueSoon, accent: '#b45309' };
   }
 
-  return { key: 'upcoming', label: statusCopy.upcoming(diffDays), accent: '#10b981' };
+  return { key: 'upcoming', label: statusCopy.upcoming(diffDays), accent: '#047857' };
 }
 
 function formatDateTime(value, locale = 'en-GB', fallback = 'Not scheduled') {

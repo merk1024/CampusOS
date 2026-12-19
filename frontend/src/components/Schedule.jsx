@@ -1200,7 +1200,7 @@ function Schedule({ language = 'English', onNavigate }) {
             <div className="schedule-group-field">
               <span className="management-summary-label">{copy.groupSchedule}</span>
               <div className="schedule-group-select-row">
-                <select className="schedule-group-select" value={groupOptions.includes(selectedGroup) ? selectedGroup : ''} onChange={(event) => { setSelectedGroup(event.target.value); setShowCustomGroupInput(false); }}>
+                <select className="schedule-group-select" aria-label={copy.groupSchedule} value={groupOptions.includes(selectedGroup) ? selectedGroup : ''} onChange={(event) => { setSelectedGroup(event.target.value); setShowCustomGroupInput(false); }}>
                   <option value="" disabled>{groupOptions.length ? copy.chooseGroup : copy.noGroupsYet}</option>
                   {groupOptions.map((groupName) => <option key={groupName} value={groupName}>{groupName}</option>)}
                 </select>
@@ -1229,7 +1229,7 @@ function Schedule({ language = 'English', onNavigate }) {
               <div className="schedule-group-field">
                 <span className="management-summary-label">{copy.subgroupSchedule}</span>
                 <div className="schedule-group-select-row">
-                  <select className="schedule-group-select" value={subgroupOptions.includes(selectedSubgroup) ? selectedSubgroup : ''} onChange={(event) => setSelectedSubgroup(event.target.value)}>
+                  <select className="schedule-group-select" aria-label={copy.subgroupSchedule} value={subgroupOptions.includes(selectedSubgroup) ? selectedSubgroup : ''} onChange={(event) => setSelectedSubgroup(event.target.value)}>
                     <option value="" disabled>{subgroupOptions.length ? copy.chooseSubgroup : copy.noSubgroupsYet}</option>
                     {subgroupOptions.map((name) => <option key={name} value={name}>{name}</option>)}
                   </select>
@@ -1242,7 +1242,7 @@ function Schedule({ language = 'English', onNavigate }) {
               <div className="schedule-group-field">
                 <span className="management-summary-label">{copy.studentSchedule}</span>
                 <div className="schedule-group-select-row">
-                  <select className="schedule-group-select" value={selectedStudentId} onChange={(event) => handleStudentPick(event.target.value)}>
+                  <select className="schedule-group-select" aria-label={copy.studentSchedule} value={selectedStudentId} onChange={(event) => handleStudentPick(event.target.value)}>
                     <option value="" disabled>{studentOptions.length ? copy.chooseStudent : copy.noStudentsInGroup}</option>
                     {studentOptions.map((student) => <option key={student.id} value={student.id}>{getStudentLabel(student, language)}</option>)}
                   </select>
@@ -1253,7 +1253,7 @@ function Schedule({ language = 'English', onNavigate }) {
             <div className="schedule-group-field">
               <span className="management-summary-label">{copy.courseFilter}</span>
               <div className="schedule-group-select-row">
-                <select className="schedule-group-select" value={selectedCourseFilter} onChange={(event) => setSelectedCourseFilter(event.target.value)}>
+                <select className="schedule-group-select" aria-label={copy.courseFilter} value={selectedCourseFilter} onChange={(event) => setSelectedCourseFilter(event.target.value)}>
                   <option value="">{copy.allLinkedCourses}</option>
                   {courseOptions.map((course) => <option key={course.id} value={course.id}>{course.code} - {course.name}</option>)}
                 </select>
@@ -1271,11 +1271,11 @@ function Schedule({ language = 'English', onNavigate }) {
         </div>
       ) : (
         <div className="management-toolbar schedule-group-toolbar">
-          <div className="schedule-group-field"><span className="management-summary-label">{copy.yourTimetableSource}</span><input value={`${studentGroup}${studentSubgroup ? ` / ${studentSubgroup}` : ''}`} readOnly /></div>
+          <div className="schedule-group-field"><span className="management-summary-label">{copy.yourTimetableSource}</span><input value={`${studentGroup}${studentSubgroup ? ` / ${studentSubgroup}` : ''}`} readOnly aria-label={copy.yourTimetableSource} /></div>
           <div className="schedule-group-field">
             <span className="management-summary-label">{copy.courseFilter}</span>
             <div className="schedule-group-select-row">
-              <select className="schedule-group-select" value={selectedCourseFilter} onChange={(event) => setSelectedCourseFilter(event.target.value)}>
+              <select className="schedule-group-select" aria-label={copy.courseFilter} value={selectedCourseFilter} onChange={(event) => setSelectedCourseFilter(event.target.value)}>
                 <option value="">{copy.allLinkedCourses}</option>
                 {courseOptions.map((course) => <option key={course.id} value={course.id}>{course.code} - {course.name}</option>)}
               </select>

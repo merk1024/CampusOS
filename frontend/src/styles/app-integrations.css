@@ -16,7 +16,7 @@
   border-radius: 999px;
   background: rgba(21, 150, 238, 0.08);
   border: 1px solid rgba(21, 150, 238, 0.14);
-  color: var(--accent);
+  color: var(--accent-hover);
   font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;

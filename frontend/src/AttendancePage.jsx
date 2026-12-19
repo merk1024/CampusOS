@@ -373,6 +373,13 @@ const formatDate = (value, locale = 'en-GB', fallback = 'No date') => {
   }).format(new Date(value));
 };
 
+// Timetable classes are tied to weekdays, so the date picker is labelled with the day.
+const formatWeekday = (value, locale = 'en-GB') => {
+  if (!value) return '';
+  const date = new Date(`${value}T12:00:00`);
+  return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(date) : '';
+};
+
 const formatPercentage = (value) => `${Math.round(Number(value) || 0)}%`;
 
 const buildStudentSearchText = (student) => (
@@ -950,7 +957,7 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
             value={selectedDate}
             onChange={(event) => setSelectedDate(event.target.value)}
           />
-          <span>{formatDate(selectedDate, locale, copy.noDate)}</span>
+          <span>{formatWeekday(selectedDate, locale)}</span>
         </div>
       </div>
 
@@ -1210,10 +1217,11 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
                     <button type="button" onClick={() => setCompactMode((value) => !value)}>
                       {compactMode ? copy.teacher.comfortView : copy.teacher.compactView}
                     </button>
-                    <div className="att-layout-switch" role="tablist" aria-label="Attendance layout">
+                    <div className="att-layout-switch" role="group" aria-label="Attendance layout">
                       <button
                         type="button"
                         className={layoutMode === 'cards' ? 'active' : ''}
+                        aria-pressed={layoutMode === 'cards'}
                         onClick={() => setLayoutMode('cards')}
                       >
                         {copy.teacher.cards}
@@ -1221,6 +1229,7 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
                       <button
                         type="button"
                         className={layoutMode === 'table' ? 'active' : ''}
+                        aria-pressed={layoutMode === 'table'}
                         onClick={() => setLayoutMode('table')}
                       >
                         {copy.teacher.table}

@@ -12,8 +12,16 @@ const COURSE_FALLBACK_KEY = 'course_cards_v2';
 const ENROLLMENTS_KEY = 'course_enrollments';
 const PROGRESS_KEY = 'course_progress';
 
-const COURSE_COLORS = ['#8b5cf6', '#7c3aed', '#059669', '#dc2626', '#d97706', '#0369a1', '#be185d', '#f59e0b'];
-const COURSE_ICONS = ['</>', 'Fn', 'DB', 'Net', 'Sec', 'Web', 'OS', 'AI'];
+// Dark enough to stay readable as text on their own 12% tint (WCAG AA).
+const COURSE_COLORS = ['#7c3aed', '#6d28d9', '#047857', '#b91c1c', '#92400e', '#0369a1', '#be185d', '#854d0e'];
+const COURSE_STOP_WORDS = new Set(['and', 'of', 'the', 'to', 'in', 'for', 'a', 'an']);
+// Initials of the course name ("Network Defense" -> "ND"), so a card's badge identifies the course.
+const courseInitials = (course, code) => {
+  const words = String(course?.name || '').split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word && !COURSE_STOP_WORDS.has(word.toLowerCase()));
+  const initials = words.slice(0, 2).map((word) => word[0].toUpperCase()).join('');
+  return initials || String(code || '').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || '··';
+};
 
 const DEFAULT_CREATE_FORM = {
   code: '',
@@ -371,12 +379,16 @@ const persistCourseContent = (course) => {
   saveCourseDetailStore(details);
 };
 
+// Server courses report counts from the API; local-only cards count their own items.
+const topicCount = (course) => (Number.isInteger(course?.topics_count) ? course.topics_count : (course?.topics || []).length);
+const materialCount = (course) => (Number.isInteger(course?.materials_count) ? course.materials_count : (course?.materials || []).length);
+
 const enhanceCourse = (course, language = 'English') => {
   const copy = COURSES_COPY[language] || COURSES_COPY.English;
   const code = getCourseKey(course) || `COURSE-${course.id}`;
   const hash = code.split('').reduce((sum, char) => sum + char.charCodeAt(0), 0);
   const color = COURSE_COLORS[hash % COURSE_COLORS.length];
-  const icon = COURSE_ICONS[hash % COURSE_ICONS.length];
+  const icon = courseInitials(course, code);
   const details = getCourseDetailStore();
   const saved = details[code];
 
@@ -962,8 +974,8 @@ function Card({ course, enrolled, progress, isStudent, onOpen, onEnroll, onUnenr
         <div className="cv-card-meta">
           <span>{getTeacherName(course, language)}</span>
           <span>{course.credits} {copy.creditsShort}</span>
-          <span>{copy.topics(course.topics.length)}</span>
-          <span>{copy.materials(course.materials.length)}</span>
+          <span>{copy.topics(topicCount(course))}</span>
+          <span>{copy.materials(materialCount(course))}</span>
         </div>
 
         {isStudent && (
@@ -1088,7 +1100,13 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
     }
     try {
       const saved = await api.saveCourseContent(serverContentId, { topics, materials });
-      syncCourse({ ...currentCourse, topics: saved.topics, materials: saved.materials });
+      syncCourse({
+        ...currentCourse,
+        topics: saved.topics,
+        materials: saved.materials,
+        topics_count: saved.topics.length,
+        materials_count: saved.materials.length
+      });
       setContentNotice('');
       return true;
     } catch (error) {
@@ -1804,19 +1822,19 @@ export default function CoursesPage({ user, language = 'English', courseId, onNa
         </div>
         <div className="lms-stat">
           <div>
-            <div className="lms-stat-val">{courses.filter((course) => course.topics.length > 0).length}</div>
+            <div className="lms-stat-val">{courses.filter((course) => topicCount(course) > 0).length}</div>
             <div className="lms-stat-lbl">{mainCopy.cardsWithSyllabus}</div>
           </div>
         </div>
         <div className="lms-stat">
           <div>
-            <div className="lms-stat-val">{courses.filter((course) => course.materials.length > 0).length}</div>
+            <div className="lms-stat-val">{courses.filter((course) => materialCount(course) > 0).length}</div>
             <div className="lms-stat-lbl">{mainCopy.cardsWithMaterials}</div>
           </div>
         </div>
         <div className="lms-stat">
           <div>
-            <div className="lms-stat-val">{isStudent ? enrolled.length : courses.reduce((sum, course) => sum + course.materials.length, 0)}</div>
+            <div className="lms-stat-val">{isStudent ? enrolled.length : courses.reduce((sum, course) => sum + materialCount(course), 0)}</div>
             <div className="lms-stat-lbl">{isStudent ? mainCopy.enrolledCourses : mainCopy.totalMaterials}</div>
           </div>
         </div>

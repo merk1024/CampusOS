@@ -1151,7 +1151,8 @@
 .exam-dashboard-grid,
 .management-summary-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  /* Two compact columns on phones instead of a long single-column stack. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
   gap: 1rem;
   margin-bottom: 1.25rem;
 }
@@ -1240,7 +1241,7 @@
 .management-filter-chip:hover {
   background: rgba(102, 126, 234, 0.08);
   border-color: rgba(102, 126, 234, 0.3);
-  color: var(--accent);
+  color: var(--accent-hover);
 }
 
 .management-filter-chip-count {
@@ -1482,7 +1483,9 @@
 }
 
 .schedule-group-select {
+  box-sizing: border-box;
   min-width: 240px;
+  max-width: 100%;
   padding: 0.85rem 1rem;
   border: 1px solid #d8e0ef;
   border-radius: 14px;
@@ -1721,7 +1724,8 @@
   }
 
   .schedule-group-select {
-    min-width: 100%;
+    width: 100%;
+    min-width: 0;
   }
 
   .form-group-wide {
@@ -1826,11 +1830,11 @@
   align-items: center;
   gap: 12px;
   margin-bottom: 12px;
-  color: var(--muted-text, #64748b);
+  color: var(--text-muted);
 }
 
 .schedule-overview-head strong {
-  color: var(--text-color, #0f172a);
+  color: var(--text);
 }
 
 .schedule-overview-body {
@@ -1860,7 +1864,7 @@
 
 .schedule-overview-item span {
   font-size: 0.78rem;
-  color: var(--muted-text, #64748b);
+  color: var(--text-muted);
 }
 
 .schedule-overview-item strong {
@@ -1881,7 +1885,7 @@
 
 .schedule-overview-more {
   font-size: 0.84rem;
-  color: var(--muted-text, #64748b);
+  color: var(--text-muted);
   padding: 2px 4px 0;
 }
 
@@ -1911,19 +1915,19 @@
   border: 1px solid var(--border-color, rgba(148, 163, 184, 0.24));
   border-radius: 16px;
   background: var(--surface, #ffffff);
-  color: var(--muted-text, #64748b);
+  color: var(--text-muted);
   font: inherit;
   font-weight: 700;
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
 }
 
 .schedule-mobile-tab span {
-  color: var(--text-color, #0f172a);
+  color: var(--text);
   font-size: 0.9rem;
 }
 
 .schedule-mobile-tab small {
-  color: var(--muted-text, #64748b);
+  color: var(--text-muted);
   font-size: 0.72rem;
 }
 
@@ -1957,11 +1961,11 @@
 
 .schedule-mobile-day-head strong {
   display: block;
-  color: var(--text-color, #0f172a);
+  color: var(--text);
 }
 
 .schedule-mobile-day-head span {
-  color: var(--muted-text, #64748b);
+  color: var(--text-muted);
   font-size: 0.82rem;
 }
 
@@ -1971,7 +1975,7 @@
   border: 1px solid var(--border-color, rgba(148, 163, 184, 0.24));
   border-radius: 999px;
   background: var(--surface, #ffffff);
-  color: var(--text-color, #0f172a);
+  color: var(--text);
   font: inherit;
   font-weight: 700;
 }
@@ -2009,7 +2013,7 @@ button.schedule-mobile-strip {
   padding: 0.35rem 0.55rem;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.5);
-  color: var(--text-color, #0f172a);
+  color: var(--text);
   font-size: 0.8rem;
   font-weight: 800;
 }
@@ -2021,18 +2025,18 @@ button.schedule-mobile-strip {
 }
 
 .schedule-mobile-copy strong {
-  color: var(--text-color, #0f172a);
+  color: var(--text);
   line-height: 1.35;
 }
 
 .schedule-mobile-copy span {
-  color: var(--muted-text, #64748b);
+  color: var(--text-muted);
   font-size: 0.86rem;
 }
 
 .schedule-mobile-empty {
   padding: 14px 16px 18px;
-  color: var(--muted-text, #64748b);
+  color: var(--text-muted);
   font-size: 0.9rem;
 }
 
