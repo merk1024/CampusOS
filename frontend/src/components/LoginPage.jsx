@@ -19,8 +19,7 @@ function LoginPage({ onLogin, notice = '', language = 'English' }) {
   const [recovery, setRecovery] = useState(false);
   const mfaCopy = pick(language,
     { code: 'MFA code', recovery: 'Use a recovery code', verify: 'Verify MFA', cancel: 'Back to sign in' },
-    { code: 'MFA коду', recovery: 'Калыбына келтирүү кодун колдонуу', verify: 'MFA текшерүү', cancel: 'Кайра кирүү' },
-    { code: 'Код MFA', recovery: 'Использовать код восстановления', verify: 'Проверить MFA', cancel: 'Вернуться ко входу' });
+    { code: 'MFA коду', recovery: 'Калыбына келтирүү кодун колдонуу', verify: 'MFA текшерүү', cancel: 'Кайра кирүү' });
 
   const handleSubmit = async (event) => {
     event.preventDefault();

@@ -5,9 +5,8 @@ import StatusBanner from './StatusBanner';
 import CourseLink from './CourseLink';
 import { normalizeCourseId } from '../appShell/pageRoutes';
 import { canManageAcademicRecords, hasAdminAccess, isStudentAccount } from '../roles';
-import { pick, tr, withRussian } from '../i18n';
+import { pick, tr } from '../i18n';
 import { confirmAction, showNotice } from './appDialogService';
-import { RU_SCHEDULE } from '../i18n/ruOverrides';
 
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAY_LABELS = {
@@ -28,7 +27,6 @@ const DAY_LABELS = {
     Saturday: 'Ишемби'
   }
 };
-withRussian(DAY_LABELS);
 const MOBILE_DAY_LABELS = {
   English: {
     Monday: 'Mon',
@@ -47,7 +45,6 @@ const MOBILE_DAY_LABELS = {
     Saturday: 'Иш'
   }
 };
-withRussian(MOBILE_DAY_LABELS);
 const dayAliases = {
   Monday: ['Monday', 'РџРѕРЅРµРґРµР»СЊРЅРёРє'],
   Tuesday: ['Tuesday', 'Р’С‚РѕСЂРЅРёРє'],
@@ -279,7 +276,6 @@ const SCHEDULE_COPY = {
     updateSlots: (count) => `${count} уячаны жаңыртуу`
   }
 };
-withRussian(SCHEDULE_COPY, RU_SCHEDULE);
 
 const normalizeId = (value) => (value === '' || value === null || value === undefined ? '' : String(value));
 const getRangeSlots = (startIndex, span = 1) => timeSlots.slice(startIndex, startIndex + span);
@@ -1161,8 +1157,7 @@ function Schedule({ language = 'English', onNavigate }) {
               {selectedBatchEntries.length
                 ? pick(language,
                   `${selectedBatchSummary.count} slot${selectedBatchSummary.count === 1 ? '' : 's'} selected across ${selectedBatchSummary.groups} group${selectedBatchSummary.groups === 1 ? '' : 's'}.`,
-                  `${selectedBatchSummary.count} уяча тандалды, ${selectedBatchSummary.groups} топ камтылды.`,
-                  `Выбрано слотов: ${selectedBatchSummary.count}, групп: ${selectedBatchSummary.groups}.`)
+                  `${selectedBatchSummary.count} уяча тандалды, ${selectedBatchSummary.groups} топ камтылды.`)
                 : (tr(language, 'Топтук режимди күйгүзүп, жалпы жаңыртуу үчүн толтурулган уячаларды белгилеңиз.', 'Turn on batch mode and click occupied slots to queue them for a shared update.'))}
             </span>
           </div>

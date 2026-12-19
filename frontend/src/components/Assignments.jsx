@@ -5,8 +5,7 @@ import EmptyState from './EmptyState';
 import StatusBanner from './StatusBanner';
 import CourseLink from './CourseLink';
 import { canManageAcademicRecords } from '../roles';
-import { tr, withRussian } from '../i18n';
-import { RU_ASSIGNMENTS } from '../i18n/ruOverrides';
+import { tr } from '../i18n';
 
 const EMPTY_ASSIGNMENT_FORM = {
   courseId: '',
@@ -138,7 +137,6 @@ const ASSIGNMENTS_COPY = {
     duplicate: 'Көчүрүү'
   }
 };
-withRussian(ASSIGNMENTS_COPY, RU_ASSIGNMENTS);
 
 function getAssignmentFilters(language = 'English') {
   return (ASSIGNMENTS_COPY[language] || ASSIGNMENTS_COPY.English).filters;

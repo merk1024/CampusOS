@@ -6,8 +6,7 @@ import StatusBanner from './components/StatusBanner';
 import MfaResetDialog from './components/MfaResetDialog';
 import './UserManagement.css';
 import { getRoleKey, getRoleLabel, hasAdminAccess, isSuperadmin } from './roles';
-import { pick, tr, withRussian } from './i18n';
-import { RU_USER_MANAGEMENT } from './i18n/ruOverrides';
+import { pick, tr } from './i18n';
 
 const isValidPassword = (password) => (
   Array.from(password).length >= 12
@@ -185,7 +184,6 @@ const USER_MANAGEMENT_COPY = {
     inactiveLabel: 'Активдүү эмес'
   }
 };
-withRussian(USER_MANAGEMENT_COPY, RU_USER_MANAGEMENT);
 
 function UserManagement({ user, language = 'English' }) {
   const copy = USER_MANAGEMENT_COPY[language] || USER_MANAGEMENT_COPY.English;
@@ -447,8 +445,7 @@ function UserManagement({ user, language = 'English' }) {
           <span>
             {pick(language,
               'name, email, role, optional password, plus student fields like student_id, group_name and subgroup_name. If password is empty, CampusOS will generate a temporary one and show it once after apply.',
-              'name, email, role, кошумча password, ошондой эле студент үчүн student_id, group_name жана subgroup_name. password бош болсо, CampusOS убактылуу сырсөз түзүп, бир жолу гана көрсөтөт.',
-              'name, email, role, необязательный password, а для студентов — student_id, group_name и subgroup_name. Если password пустой, CampusOS создаст временный пароль и покажет его один раз после применения.')}
+              'name, email, role, кошумча password, ошондой эле студент үчүн student_id, group_name жана subgroup_name. password бош болсо, CampusOS убактылуу сырсөз түзүп, бир жолу гана көрсөтөт.')}
           </span>
           <span>{copy.passwordPolicy}</span>
           <span>{copy.adminCreationRestricted}</span>
@@ -527,7 +524,7 @@ function UserManagement({ user, language = 'English' }) {
                   <tr>
                     <th scope="col">{tr(language, 'Сап', 'Row')}</th>
                     <th scope="col">{tr(language, 'Аракет', 'Action')}</th>
-                    <th scope="col">{pick(language, 'Name', 'Аты', 'Имя')}</th>
+                    <th scope="col">{tr(language, 'Аты', 'Name')}</th>
                     <th scope="col">{tr(language, 'Email', 'Email')}</th>
                     <th scope="col">{tr(language, 'Ролу', 'Role')}</th>
                     <th scope="col">{tr(language, 'Студенттин ID', 'Student ID')}</th>
@@ -570,7 +567,7 @@ function UserManagement({ user, language = 'English' }) {
               <caption className="sr-only">Generated temporary passwords after bulk user creation</caption>
               <thead>
                 <tr>
-                  <th scope="col">{pick(language, 'Name', 'Аты', 'Имя')}</th>
+                  <th scope="col">{tr(language, 'Аты', 'Name')}</th>
                   <th scope="col">{tr(language, 'Email', 'Email')}</th>
                   <th scope="col">{tr(language, 'Ролу', 'Role')}</th>
                   <th scope="col">{tr(language, 'Студенттин ID', 'Student ID')}</th>
@@ -617,8 +614,7 @@ function UserManagement({ user, language = 'English' }) {
                   ? copy.superAdmin
                   : pick(language,
                     role,
-                    role === 'student' ? 'Студент' : role === 'teacher' ? 'Окутуучу' : 'Админ',
-                    role === 'student' ? 'Студенты' : role === 'teacher' ? 'Преподаватели' : 'Админы')}
+                    role === 'student' ? 'Студент' : role === 'teacher' ? 'Окутуучу' : 'Админ')}
             </button>
           ))}
         </div>
@@ -773,7 +769,7 @@ function UserManagement({ user, language = 'English' }) {
               <caption className="sr-only">{tr(language, 'CampusOS колдонуучулар тизмеси', 'CampusOS user directory table')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">{pick(language, 'Name', 'Аты', 'Имя')}</th>
+                  <th scope="col">{tr(language, 'Аты', 'Name')}</th>
                   <th scope="col">{tr(language, 'Email', 'Email')}</th>
                   <th scope="col">{tr(language, 'Ролу', 'Role')}</th>
                   <th scope="col">{tr(language, 'Статус', 'Status')}</th>

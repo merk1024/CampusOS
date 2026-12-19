@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { nextClasses, upcomingDeadlines } from './studentHomeData';
 import './StudentHome.css';
-import { withRussian } from '../i18n';
 
 const translations = {
   English: {
@@ -22,7 +21,6 @@ const translations = {
     assignment: 'Тапшырма', exam: 'Экзамен', today: 'Бүгүн', tomorrow: 'Эртең'
   }
 };
-withRussian(translations);
 
 export default function StudentHome({ user, onNavigate, language = 'English', locale = 'en-GB' }) {
   const copy = translations[language] || translations.English;

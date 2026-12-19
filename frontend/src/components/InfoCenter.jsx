@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 
 import StatusBanner from './StatusBanner';
 import { getRoleLabel } from '../roles';
-import { withRussian } from '../i18n';
 
 const INFO_CENTER_COPY = {
   English: {
@@ -314,7 +313,6 @@ const INFO_CENTER_COPY = {
     ]
   }
 };
-withRussian(INFO_CENTER_COPY);
 
 const formatSupportRole = (user, language, copy) => {
   if (!user) return copy.roleUnknown;

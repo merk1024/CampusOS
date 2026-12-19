@@ -4,7 +4,6 @@ import { getDefaultPageLabel, getLanguageLabel, getShellCopy } from '../appPrefe
 import StatusBanner from './StatusBanner';
 import { getRoleLabel } from '../roles';
 
-import { tr } from '../i18n';
 function Settings({
   user,
   onNavigate,
@@ -83,7 +82,6 @@ function Settings({
               onChange={(event) => setFormState({ ...formState, language: event.target.value })}
             >
               <option value="English">{getLanguageLabel('English', formState.language)}</option>
-              <option value="Russian">{getLanguageLabel('Russian', formState.language)}</option>
               <option value="Kyrgyz">{getLanguageLabel('Kyrgyz', formState.language)}</option>
             </select>
           </label>
@@ -193,7 +191,9 @@ function Settings({
           <strong>{user?.name || 'CampusOS user'}</strong>
           <p className="page-context-note">{copy.quickActionsBody.replace('{role}', roleLabel)}</p>
           <p className="page-context-note">
-            {tr(language, 'Профилде жеке жана байланыш маалыматын өзгөртө аласыз. Академиялык маалыматты администраторлор башкарат. Жаңы сырсөз кеминде 12 белги жана эң көп 72 UTF-8 байт болушу керек.', 'Edit personal and contact details in Profile. Academic records are managed by administrators. New passwords must contain at least 12 characters and no more than 72 UTF-8 bytes.')}
+            {language === 'Kyrgyz'
+              ? 'Профилде жеке жана байланыш маалыматын өзгөртө аласыз. Академиялык маалыматты администраторлор башкарат. Жаңы сырсөз кеминде 12 белги жана эң көп 72 UTF-8 байт болушу керек.'
+              : 'Edit personal and contact details in Profile. Academic records are managed by administrators. New passwords must contain at least 12 characters and no more than 72 UTF-8 bytes.'}
           </p>
         </div>
         <div className="management-filters">

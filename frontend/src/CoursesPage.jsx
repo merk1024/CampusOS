@@ -6,9 +6,8 @@ import StatusBanner from './components/StatusBanner';
 import CourseLink from './components/CourseLink';
 import { normalizeCourseId } from './appShell/pageRoutes';
 import { canManageAcademicRecords, hasAdminAccess, isStudentAccount } from './roles';
-import { pick, plural, tr, withRussian } from './i18n';
+import { pick, tr } from './i18n';
 import { confirmAction, showNotice } from './components/appDialogService';
-import { RU_COURSES } from './i18n/ruOverrides';
 
 const COURSE_DETAILS_KEY = 'course_details_v2';
 const COURSE_FALLBACK_KEY = 'course_cards_v2';
@@ -278,7 +277,6 @@ const COURSES_COPY = {
     }
   }
 };
-withRussian(COURSES_COPY, RU_COURSES);
 
 const store = {
   get(key, fallback = null) {
@@ -501,8 +499,7 @@ function AdminOperationsHub({
     overviewReadyTitle: tr(language, 'Операциялык сереп даяр', 'Operational overview ready'),
     overviewReadyMessage: pick(language,
       (count) => `CampusOS prepared ${count} course row${count === 1 ? '' : 's'} for export and review.`,
-      (count) => `CampusOS экспорт жана кароо үчүн ${count} курс сабын даярдады.`,
-      (count) => `CampusOS подготовил ${count} ${plural(count, 'строку', 'строки', 'строк')} курсов для выгрузки и проверки.`),
+      (count) => `CampusOS экспорт жана кароо үчүн ${count} курс сабын даярдады.`),
     failedOverviewTitle: tr(language, 'Операциялык серепти жүктөө ишке ашкан жок', 'Failed to load operational overview'),
     failedOverviewMessage: tr(language, 'CampusOS курс операциялары боюнча отчетту даярдай алган жок.', 'CampusOS could not prepare the course operations report.'),
     noSelectionTitle: tr(language, 'Курс тандалган жок', 'No course selection'),
@@ -513,8 +510,7 @@ function AdminOperationsHub({
     teacherUpdatedTitle: tr(language, 'Окутуучу дайындоосу жаңыртылды', 'Teacher assignment updated'),
     teacherUpdatedMessage: pick(language,
       (updated, missing) => `${updated} selected course card(s) were updated.${missing ? ` Missing: ${missing}.` : ''}`,
-      (updated, missing) => `${updated} тандалган курс картасы жаңыртылды.${missing ? ` Жетишпегени: ${missing}.` : ''}`,
-      (updated, missing) => `Обновлено выбранных карточек: ${updated}.${missing ? ` Не найдены: ${missing}.` : ''}`),
+      (updated, missing) => `${updated} тандалган курс картасы жаңыртылды.${missing ? ` Жетишпегени: ${missing}.` : ''}`),
     teacherAssignedToast: tr(language, 'Окутуучу тандалган курстарга дайындалды', 'Teacher assigned to selected courses'),
     teacherClearedToast: tr(language, 'Окутуучу тандалган курстардан алынды', 'Teacher cleared from selected courses'),
     teacherFailedTitle: tr(language, 'Топтук окутуучу дайындоосу ишке ашкан жок', 'Bulk teacher assignment failed'),
@@ -522,8 +518,7 @@ function AdminOperationsHub({
     bulkEnrollmentDoneTitle: tr(language, 'Топтук каттоо аяктады', 'Bulk enrollment completed'),
     bulkEnrollmentDoneMessage: pick(language,
       (created, skipped, missing) => `${created} new enrollment(s) were created, ${skipped} were already present.${missing ? ` Missing students: ${missing}.` : ''}`,
-      (created, skipped, missing) => `${created} жаңы каттоо түзүлдү, ${skipped} мурунтан бар эле.${missing ? ` Табылбаган студенттер: ${missing}.` : ''}`,
-      (created, skipped, missing) => `Новых записей: ${created}, уже были записаны: ${skipped}.${missing ? ` Не найдены студенты: ${missing}.` : ''}`),
+      (created, skipped, missing) => `${created} жаңы каттоо түзүлдү, ${skipped} мурунтан бар эле.${missing ? ` Табылбаган студенттер: ${missing}.` : ''}`),
     bulkEnrollmentProcessedToast: tr(language, 'Топтук каттоо иштетилди', 'Bulk enrollment processed'),
     bulkEnrollmentFailedTitle: tr(language, 'Топтук каттоо ишке ашкан жок', 'Bulk enrollment failed'),
     bulkEnrollmentFailedMessage: tr(language, 'CampusOS каттоо топтомун иштете алган жок.', 'CampusOS could not process the enrollment batch.'),
@@ -533,8 +528,7 @@ function AdminOperationsHub({
     rosterCourseRequiredMessage: tr(language, 'Академиялык тизмени экспорттоодон мурда курсту тандаңыз.', 'Choose a course before exporting its academic list.'),
     rosterExportedToast: pick(language,
       (courseName) => `Academic list exported for ${courseName}`,
-      (courseName) => `${courseName} үчүн академиялык тизме экспорттолду`,
-      (courseName) => `Список курса «${courseName}» выгружен`),
+      (courseName) => `${courseName} үчүн академиялык тизме экспорттолду`),
     rosterExportFailedTitle: tr(language, 'Тизмени экспорттоо ишке ашкан жок', 'Roster export failed'),
     rosterExportFailedMessage: tr(language, 'CampusOS тандалган академиялык тизмени экспорттой алган жок.', 'CampusOS could not export the selected academic list.'),
     selectedCourseFallback: tr(language, 'тандалган курс', 'selected course')
@@ -1010,7 +1004,7 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
     cancel: baseCopy.cancel || (tr(language, 'Жокко чыгаруу', 'Cancel')),
     failedUpdate: baseCopy.failedUpdate || (tr(language, 'Курсту жаңыртуу ишке ашкан жок', 'Failed to update course')),
     failedDelete: baseCopy.failedDelete || (tr(language, 'Курсту өчүрүү ишке ашкан жок', 'Failed to delete course')),
-    deleteConfirm: baseCopy.deleteConfirm || pick(language, (name) => `Delete course "${name}"?`, (name) => `"${name}" курсун өчүрөсүзбү?`, (name) => `Удалить курс «${name}»?`)
+    deleteConfirm: baseCopy.deleteConfirm || pick(language, (name) => `Delete course "${name}"?`, (name) => `"${name}" курсун өчүрөсүзбү?`)
   };
   const [tab, setTab] = useState('syllabus');
   const [progress, setProgress] = useState(() => db.progress.get(userId, course.id));

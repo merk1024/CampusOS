@@ -1,5 +1,4 @@
-
-import { withRussian } from '../i18n';const COPY = {
+const COPY = {
   English: {
     title: 'Security alerts', refresh: 'Refresh alerts', empty: 'No rules triggered in the last 10 minutes.',
     note: 'Warnings require review; accounts are not blocked automatically. Refresh to update.',
@@ -15,7 +14,6 @@ import { withRussian } from '../i18n';const COPY = {
     count: 'Окуялар / чек', last: 'Акыркы окуя', checked: 'Текшерилди', more: 'Алгачкы 100 эскертүү гана көрсөтүлөт.'
   }
 };
-withRussian(COPY);
 
 export default function SecurityAlerts({ result, loading, language, locale, onRefresh }) {
   const copy = COPY[language] || COPY.English;

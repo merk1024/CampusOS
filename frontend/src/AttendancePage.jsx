@@ -5,8 +5,7 @@ import { api } from './api';
 import EmptyState from './components/EmptyState';
 import StatusBanner from './components/StatusBanner';
 import { canManageAcademicRecords, hasAdminAccess } from './roles';
-import { tr, weekdayLabel, withRussian } from './i18n';
-import { RU_ATTENDANCE } from './i18n/ruOverrides';
+import { tr, weekdayLabel } from './i18n';
 
 const ATTENDANCE_UI_KEY = 'attendance_ui_preferences';
 const STATUS_SHORTCUTS = {
@@ -299,7 +298,6 @@ const ATTENDANCE_COPY = {
     }
   }
 };
-withRussian(ATTENDANCE_COPY, RU_ATTENDANCE);
 
 const getStatusOptions = (language = 'English') => (ATTENDANCE_COPY[language] || ATTENDANCE_COPY.English).statusOptions;
 const getStatusLabels = (language = 'English') => (ATTENDANCE_COPY[language] || ATTENDANCE_COPY.English).statusLabels;
@@ -377,10 +375,12 @@ const formatDate = (value, locale = 'en-GB', fallback = 'No date') => {
 };
 
 // Timetable classes are tied to weekdays, so the date picker is labelled with the day.
-const formatWeekday = (value, locale = 'en-GB') => {
+// Browsers often lack Kyrgyz weekday names in Intl, so the label comes from our own table.
+const formatWeekday = (value, language = 'English') => {
   if (!value) return '';
   const date = new Date(`${value}T12:00:00`);
-  return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(date) : '';
+  if (!Number.isFinite(date.getTime())) return '';
+  return weekdayLabel(new Intl.DateTimeFormat('en-GB', { weekday: 'long' }).format(date), language);
 };
 
 const formatPercentage = (value) => `${Math.round(Number(value) || 0)}%`;
@@ -960,7 +960,7 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
             value={selectedDate}
             onChange={(event) => setSelectedDate(event.target.value)}
           />
-          <span>{formatWeekday(selectedDate, locale)}</span>
+          <span>{formatWeekday(selectedDate, language)}</span>
         </div>
       </div>
 

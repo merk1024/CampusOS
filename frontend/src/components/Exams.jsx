@@ -4,7 +4,7 @@ import { api } from '../api';
 import EmptyState from './EmptyState';
 import StatusBanner from './StatusBanner';
 import { canManageAcademicRecords, hasAdminAccess } from '../roles';
-import { tr, withRussian } from '../i18n';
+import { tr } from '../i18n';
 
 const EMPTY_FORM = {
   course_id: '',
@@ -160,7 +160,6 @@ const EXAMS_COPY = {
     clearFilters: 'Чыпкаларды тазалоо'
   }
 };
-withRussian(EXAMS_COPY);
 
 function formatExamDate(value, locale = 'en-GB', fallback = 'Not set') {
   if (!value) return fallback;

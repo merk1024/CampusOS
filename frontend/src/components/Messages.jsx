@@ -4,7 +4,7 @@ import { api } from '../api';
 import EmptyState from './EmptyState';
 import StatusBanner from './StatusBanner';
 import { canManageAcademicRecords, hasAdminAccess } from '../roles';
-import { tr, withRussian } from '../i18n';
+import { tr } from '../i18n';
 import { confirmAction } from './appDialogService';
 
 const EMPTY_FORM = {
@@ -135,7 +135,6 @@ const MESSAGES_COPY = {
     announcementsTitle: 'Билдирүүлөр'
   }
 };
-withRussian(MESSAGES_COPY);
 
 const formatDateTime = (value, locale = 'en-GB', fallback = 'Date unavailable') => {
   if (!value) return fallback;

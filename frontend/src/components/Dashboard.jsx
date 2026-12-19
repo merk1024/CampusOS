@@ -6,14 +6,9 @@ import StatusBanner from './StatusBanner';
 import StudentHome from './StudentHome';
 import { hasAdminAccess, isStudentAccount } from '../roles';
 import StaffHome from './StaffHome';
+import { tr } from '../i18n';
 
-import { russify, tr } from '../i18n';
-import { RU_DASHBOARD } from '../i18n/ruOverrides';
 function getDashboardCopy(language = 'English') {
-  if (language === 'Russian') {
-    return russify(getDashboardCopy('English'), RU_DASHBOARD);
-  }
-
   if (language === 'Kyrgyz') {
     return {
       firstNameFallback: 'досум',
@@ -255,7 +250,6 @@ function getDashboardCopy(language = 'English') {
   };
 }
 
-
 function getRiskSeverityLabel(severity, riskCopy) {
   if (severity === 'critical') return riskCopy.critical;
   if (severity === 'watch') return riskCopy.watch;
@@ -292,7 +286,6 @@ function getDefaultReportRange() {
 function escapeCsvValue(value) {
   return `"${String(value ?? '').replace(/"/g, '""')}"`;
 }
-
 
 function downloadCsvFile(filename, headers, rows) {
   const csvLines = [
