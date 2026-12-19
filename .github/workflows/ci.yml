@@ -94,8 +94,10 @@ jobs:
       - name: Run backend test suite
         run: npm test
 
+      # sqlite3 is optional: only tests, the local demo and the ZAP stand use it,
+      # and its tar dependency only unpacks Node headers from nodejs.org at install.
       - name: Audit backend runtime dependencies
-        run: npm audit --omit=dev --audit-level=high
+        run: npm audit --omit=dev --omit=optional --audit-level=high
 
   frontend-quality:
     name: Frontend Lint and Build

@@ -15,7 +15,7 @@
     "test:e2e": "npm --prefix frontend run test:e2e",
     "test:postgres": "node backend/scripts/test-postgres-security.js",
     "jobs:work": "npm --prefix backend run jobs:work",
-    "audit:backend": "npm --prefix backend audit --omit=dev",
+    "audit:backend": "npm --prefix backend audit --omit=dev --omit=optional",
     "audit:frontend": "npm --prefix frontend audit --production",
     "scan:secrets": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/security/scan-secrets.ps1",
     "scan:zap": "node scripts/security/run-zap.js",

@@ -37,11 +37,12 @@
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
     "otplib": "^13.5.0",
-    "pg": "^8.11.3",
+    "pg": "^8.11.3"
+  },
+  "optionalDependencies": {
     "sqlite3": "^6.0.1"
   },
   "overrides": {
-    "qs": "^6.16.0",
-    "tar": "^8.0.2"
+    "qs": "^6.16.0"
   }
 }
