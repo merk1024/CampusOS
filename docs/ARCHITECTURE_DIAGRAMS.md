@@ -1,6 +1,6 @@
 # CampusOS: архитектурные диаграммы
 
-Диаграммы описывают версию `v0.4.0-predefense` (коммит `a55fc9c`) и совпадают с кодом: имена таблиц — из `backend/database/schema.postgres.sql` и миграций в `backend/config/database.js`, шаги последовательностей — из `backend/routes/grades.js` и `backend/routes/schedule.js`. PNG-версии лежат в `docs/diagrams/`.
+Диаграммы описывают версию `v0.4.0-predefense` (коммит слияния `cd7e69d`) и совпадают с кодом: имена таблиц — из `backend/database/schema.postgres.sql` и миграций в `backend/config/database.js`, шаги последовательностей — из `backend/routes/grades.js` и `backend/routes/schedule.js`. PNG-версии лежат в `docs/diagrams/`.
 
 ## 1. Контекст системы
 

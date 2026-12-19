@@ -1649,3 +1649,21 @@ test('course topics and materials are stored on the server with access control',
   );
   assert.equal(audit.action, 'create');
 });
+
+test('frontend error reports are typed and size-limited before they reach the audit log', async () => {
+  const student = await login('240141052', process.env.SEED_STUDENT_PASSWORD);
+  const huge = 'x'.repeat(20000);
+  const { response } = await request('/api/monitoring/frontend-error', {
+    method: 'POST', headers: authHeaders(student.token),
+    body: JSON.stringify({ message: huge, stack: huge, route: { nested: true }, userAgent: huge })
+  });
+  assert.equal(response.status, 202);
+  const row = await db.get(
+    "SELECT summary, details FROM system_audit_log WHERE action = 'client-error' ORDER BY id DESC LIMIT 1"
+  );
+  const details = JSON.parse(row.details);
+  assert.ok(row.summary.length <= 501);
+  assert.ok(details.stack.length <= 4001);
+  assert.ok(details.userAgent.length <= 301);
+  assert.equal(details.route, '{"nested":true}');
+});

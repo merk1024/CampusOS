@@ -1,18 +1,35 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 
 const router = express.Router();
 const { auth } = require('../middleware/auth');
 const { logSystemAudit } = require('../utils/platformOps');
 const { captureMonitoringEvent } = require('../utils/monitoring');
 
-router.post('/frontend-error', auth, async (req, res) => {
+// Client reports land in the tamper-evident audit log, so every field is
+// coerced to text and capped, and each client gets a small budget of reports.
+const clip = (value, max) => {
+  if (value === undefined || value === null) return null;
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  return text.length > max ? `${text.slice(0, max)}…` : text;
+};
+
+const reportLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: process.env.NODE_ENV === 'test' ? 1000 : 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many error reports. Please try again later.' }
+});
+
+router.post('/frontend-error', reportLimiter, auth, async (req, res) => {
   try {
     const payload = {
-      route: req.body?.route || null,
-      userAgent: req.body?.userAgent || null,
-      errorName: req.body?.errorName || null,
-      message: req.body?.message || 'Unknown frontend error',
-      stack: req.body?.stack || null
+      route: clip(req.body?.route, 200),
+      userAgent: clip(req.body?.userAgent, 300),
+      errorName: clip(req.body?.errorName, 100),
+      message: clip(req.body?.message, 500) || 'Unknown frontend error',
+      stack: clip(req.body?.stack, 4000)
     };
 
     await logSystemAudit({
