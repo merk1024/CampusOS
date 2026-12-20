@@ -454,6 +454,22 @@ const getMigrationDefinitions = () => ([
         )`
       ]);
     }
+  },
+  {
+    version: '2026-12-20-011-course-topic-progress',
+    description: 'Store which course topics each student has marked as done',
+    async apply(context) {
+      const timestamp = context.client === 'postgres' ? 'TIMESTAMPTZ' : 'DATETIME';
+      await context.runStatements([
+        `CREATE TABLE IF NOT EXISTS course_topic_progress (
+          student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+          topic_id TEXT NOT NULL,
+          completed_at ${timestamp} DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (student_id, course_id, topic_id)
+        )`
+      ]);
+    }
   }
 ]);
 

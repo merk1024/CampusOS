@@ -1499,6 +1499,33 @@ test('audit remediation enforces permissions, session revocation and atomic writ
   await require('./helpers/auditRemediation')({ request, login, db, authHeaders });
 });
 
+test('schedule conflicts compare time ranges, including legacy single-start double lessons', async () => {
+  const admin = await login('admin@alatoo.edu.kg', process.env.SEED_ADMIN_PASSWORD);
+  const headers = authHeaders(admin.token);
+  const { body: courseBody } = await request('/api/courses', { headers });
+  const [legacyCourse, newCourse] = courseBody.courses.filter(course => course.teacher_id
+    && Number(course.teacher_id) !== Number(courseBody.courses[0].teacher_id)).concat(courseBody.courses[0]);
+  assert.ok(legacyCourse && newCourse && legacyCourse.id !== newCourse.id);
+  // An older import stored the double lesson 08:45-10:10 as "09:00".
+  await db.run(
+    `INSERT INTO schedule (day, time_slot, group_name, audience_type, subject, teacher, room, course_id)
+     VALUES ('Sunday', '09:00', 'LEGACY-A', 'group', ?, '', 'R-777', ?)`,
+    [legacyCourse.name, legacyCourse.id]
+  );
+  const post = body => request('/api/schedule', { method: 'POST', headers, body: JSON.stringify({ day: 'Sunday', ...body }) });
+
+  const overlapping = await post({ time_slot: '09:30-10:10', group_name: 'LEGACY-B', course_id: newCourse.id, room: 'R-777' });
+  assert.equal(overlapping.response.status, 409);
+  assert.equal(overlapping.body.conflict.type, 'room');
+
+  const sameAudience = await post({ time_slot: '08:45 - 09:25', group_name: 'LEGACY-A', course_id: newCourse.id, room: 'R-778' });
+  assert.equal(sameAudience.response.status, 409);
+  assert.equal(sameAudience.body.conflict.type, 'audience');
+
+  const afterLesson = await post({ time_slot: '10:15-10:55', group_name: 'LEGACY-B', course_id: newCourse.id, room: 'R-777' });
+  assert.equal(afterLesson.response.status, 201);
+});
+
 test('schedule rejects double-booked audiences, rooms and teachers but allows joint lectures', async () => {
   const admin = await login('admin@alatoo.edu.kg', process.env.SEED_ADMIN_PASSWORD);
   const headers = authHeaders(admin.token);
@@ -1655,6 +1682,33 @@ test('course topics and materials are stored on the server with access control',
     "SELECT action FROM system_audit_log WHERE entity_type = 'course-content' AND entity_id = ?", [String(course.id)]
   );
   assert.equal(audit.action, 'create');
+
+  // Topic progress is stored per student on the server, not in the browser.
+  const progressRoute = `/api/courses/${course.id}/progress/T-1`;
+  const mark = await request(progressRoute, { method: 'PUT', headers: authHeaders(student.token), body: JSON.stringify({ done: true }) });
+  assert.equal(mark.response.status, 200);
+  assert.deepEqual(mark.body.progressDone, ['T-1']);
+  const again = await request(progressRoute, { method: 'PUT', headers: authHeaders(student.token), body: JSON.stringify({ done: true }) });
+  assert.deepEqual(again.body.progressDone, ['T-1']);
+  assert.deepEqual((await request(route, { headers: authHeaders(student.token) })).body.progressDone, ['T-1']);
+  const mine = await request('/api/courses/progress/me', { headers: authHeaders(student.token) });
+  assert.deepEqual(mine.body[course.id], { done: 1, total: 1 });
+  assert.equal((await request(`/api/courses/${course.id}/progress/NOPE`, {
+    method: 'PUT', headers: authHeaders(student.token), body: JSON.stringify({ done: true })
+  })).response.status, 404);
+  assert.equal((await request(progressRoute, {
+    method: 'PUT', headers: authHeaders(owner.token), body: JSON.stringify({ done: true })
+  })).response.status, 403);
+  assert.equal((await request(progressRoute, {
+    method: 'PUT', headers: authHeaders(student.token), body: JSON.stringify({ done: 'yes' })
+  })).response.status, 400);
+  const unmark = await request(progressRoute, { method: 'PUT', headers: authHeaders(student.token), body: JSON.stringify({ done: false }) });
+  assert.deepEqual(unmark.body.progressDone, []);
+  await db.run('DELETE FROM course_enrollments WHERE course_id = ? AND student_id = ?', [course.id, studentUser.id]);
+  assert.equal((await request(progressRoute, {
+    method: 'PUT', headers: authHeaders(student.token), body: JSON.stringify({ done: true })
+  })).response.status, 403);
+  await db.run('INSERT INTO course_enrollments (course_id, student_id) VALUES (?, ?)', [course.id, studentUser.id]);
 });
 
 test('frontend error reports are typed and size-limited before they reach the audit log', async () => {

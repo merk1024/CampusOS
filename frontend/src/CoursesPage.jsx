@@ -992,7 +992,7 @@ function Card({ course, enrolled, progress, isStudent, onOpen, onEnroll, onUnenr
   );
 }
 
-function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onCourseChange, onNavigate, linkedCourseId, language = 'English' }) {
+function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onCourseChange, onProgressChange, onNavigate, linkedCourseId, language = 'English' }) {
   const baseCopy = (COURSES_COPY[language] || COURSES_COPY.English).detail;
   const copy = {
     ...baseCopy,
@@ -1008,6 +1008,13 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
   };
   const [tab, setTab] = useState('syllabus');
   const [progress, setProgress] = useState(() => db.progress.get(userId, course.id));
+  // Server progress is the source of truth; the browser copy is only a read-only cache for offline viewing.
+  const applyProgress = (doneIds, total) => {
+    const next = { pct: total ? Math.round((doneIds.length / total) * 100) : 0, done: doneIds };
+    db.progress.save(userId, course.id, next);
+    setProgress(next);
+    onProgressChange?.(course.id, { done: doneIds.length, total });
+  };
   const [showTopicForm, setShowTopicForm] = useState(false);
   const [showMaterialForm, setShowMaterialForm] = useState(false);
   const [showCourseForm, setShowCourseForm] = useState(false);
@@ -1064,6 +1071,20 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
           // One-time upload of notes that earlier versions kept only in this browser.
           content = await api.saveCourseContent(serverContentId, { topics: localTopics, materials: localMaterials });
           notice = tr(language, 'Бул браузердеги темалар жана материалдар серверге жүктөлдү.', 'Topics and materials saved in this browser were uploaded to the server.');
+        }
+        if (userRole === 'student' && Array.isArray(content.progressDone)) {
+          let doneIds = content.progressDone;
+          const topicIds = new Set(content.topics.map((topic) => topic.id));
+          const localDone = (db.progress.get(userId, course.id).done || []).filter((id) => topicIds.has(id));
+          if (!doneIds.length && localDone.length) {
+            // One-time upload of topic marks that earlier versions kept only in this browser.
+            for (const topicId of localDone) {
+              const result = await api.setTopicProgress(serverContentId, topicId, true);
+              doneIds = result.progressDone;
+            }
+          }
+          if (cancelled) return;
+          applyProgress(doneIds, content.topics.length);
         }
         if (cancelled) return;
         const hydrated = enhanceCourse({ ...course, topics: content.topics, materials: content.materials }, language);
@@ -1167,16 +1188,18 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
     onBack();
   };
 
-  const toggleTopic = (topicId) => {
+  const toggleTopic = async (topicId) => {
     if (canEdit || currentCourse.topics.length === 0) return;
-
-    const done = progress.done.includes(topicId)
-      ? progress.done.filter((value) => value !== topicId)
-      : [...progress.done, topicId];
-    const pct = Math.round((done.length / currentCourse.topics.length) * 100);
-
-    db.progress.save(userId, currentCourse.id, { pct, done });
-    setProgress({ pct, done });
+    if (!serverContentId) {
+      showNotice({ message: tr(language, 'Темаларды белгилөө сервер жеткиликтүү болгондо гана иштейт.', 'Topics can only be marked while the server is available.') });
+      return;
+    }
+    try {
+      const result = await api.setTopicProgress(serverContentId, topicId, !progress.done.includes(topicId));
+      applyProgress(result.progressDone, result.total ?? currentCourse.topics.length);
+    } catch (error) {
+      showNotice({ message: error.message || tr(language, 'Теманын абалын сактоо ишке ашкан жок', 'Could not save the topic status') });
+    }
   };
 
   const addTopic = async (event) => {
@@ -1390,7 +1413,22 @@ function Detail({ course, userId, userRole, isAdmin, teacherOptions, onBack, onC
                   const done = progress.done.includes(item.id);
 
                   return (
-                    <div key={item.id} className={`cd-topic-row ${done ? 'done' : 'clickable'}`} onClick={() => toggleTopic(item.id)}>
+                    <div
+                      key={item.id}
+                      className={`cd-topic-row ${done ? 'done' : 'clickable'}`}
+                      onClick={() => toggleTopic(item.id)}
+                      {...(!canEdit ? {
+                        role: 'button',
+                        tabIndex: 0,
+                        'aria-pressed': done,
+                        onKeyDown: (event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            toggleTopic(item.id);
+                          }
+                        }
+                      } : {})}
+                    >
                       <span className="cd-topic-check">{done ? copy.done : copy.openAction}</span>
                       <div className="cd-topic-text">
                         <div className="cd-topic-title">{item.title}</div>
@@ -1499,6 +1537,7 @@ export default function CoursesPage({ user, language = 'English', courseId, onNa
   const [listView, setListView] = useState('catalog');
   const [localDetailId, setLocalDetailId] = useState(null);
   const [serverCatalog, setServerCatalog] = useState(false);
+  const [serverProgress, setServerProgress] = useState({});
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -1543,6 +1582,16 @@ export default function CoursesPage({ user, language = 'English', courseId, onNa
     }
   }, [language, mainCopy.offlineMessage, mainCopy.offlineTitle]);
 
+  const progressFor = (course) => {
+    const entry = serverProgress[course.id];
+    if (entry) return { pct: entry.total ? Math.round((entry.done / entry.total) * 100) : 0 };
+    return db.progress.get(userId, course.id);
+  };
+
+  const updateProgress = (courseId, entry) => {
+    setServerProgress((current) => ({ ...current, [courseId]: entry }));
+  };
+
   const loadEnrolledCourses = async () => {
     if (!isStudent) {
       setEnrolled([]);
@@ -1577,6 +1626,7 @@ export default function CoursesPage({ user, language = 'English', courseId, onNa
         const response = await api.getEnrolledCourses();
         const courseIds = (response?.courses || []).map((course) => course.id);
         setEnrolled(courseIds);
+        setServerProgress(await api.getMyCourseProgress() || {});
       } catch (error) {
         console.error('Failed to load enrolled courses, using local fallback:', error);
         setEnrolled(db.enrollments.get(userId));
@@ -1740,6 +1790,7 @@ export default function CoursesPage({ user, language = 'English', courseId, onNa
           onNavigate={onNavigate}
           linkedCourseId={serverCatalog && !detailCourse.localOnly ? normalizeCourseId(detailCourse.id) : ''}
           onCourseChange={updateCourseInState}
+          onProgressChange={updateProgress}
           language={language}
         />
         {toast && <div className={`lms-toast lms-toast-${toast.type}`}>{toast.message}</div>}
@@ -1889,7 +1940,7 @@ export default function CoursesPage({ user, language = 'English', courseId, onNa
       {isStudent && listView === 'mine' && enrolled.length > 0 && (
         <div className="lms-progress-strip">
           {courses.filter((course) => enrolled.includes(course.id)).map((course) => {
-            const progress = db.progress.get(userId, course.id);
+            const progress = progressFor(course);
 
             return (
               <button type="button" key={course.id} className="lms-pstrip-item" style={{ '--cc': course.color }} onClick={() => openCourse(course)}>
@@ -1941,7 +1992,7 @@ export default function CoursesPage({ user, language = 'English', courseId, onNa
               course={course}
               index={index}
               enrolled={enrolled.includes(course.id)}
-              progress={db.progress.get(userId, course.id)}
+              progress={progressFor(course)}
               isStudent={isStudent}
               onOpen={() => openCourse(course)}
               onEnroll={() => enroll(course.id)}

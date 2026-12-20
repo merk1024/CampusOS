@@ -39,6 +39,16 @@ test('a topic added by the course teacher is stored on the server and visible to
   await expect(student.getByText(title)).toBeVisible();
   await expect(student.getByRole('button', { name: 'Add topic' })).toHaveCount(0);
 
+  // Marking the topic as done is stored on the server, so it survives a cleared browser.
+  const topicRow = student.getByRole('button', { name: new RegExp(title) });
+  await expect(topicRow).toHaveAttribute('aria-pressed', 'false');
+  await topicRow.focus();
+  await student.keyboard.press('Enter');
+  await expect(topicRow).toHaveAttribute('aria-pressed', 'true');
+  await student.evaluate(() => localStorage.clear());
+  await student.reload();
+  await expect(student.getByRole('button', { name: new RegExp(title) })).toHaveAttribute('aria-pressed', 'true');
+
   await studentContext.close();
   await teacherContext.close();
 });

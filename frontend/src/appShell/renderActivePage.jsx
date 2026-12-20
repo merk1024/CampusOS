@@ -105,7 +105,7 @@ export function renderActivePage({
     case 'userManagement':
       return <UserManagement user={user} language={language} />;
     case 'integrations':
-      return <IntegrationCenter user={user} />;
+      return <IntegrationCenter user={user} language={language} />;
     default:
       return <Dashboard user={user} onNavigate={onNavigate} locale={locale} language={language} />;
   }

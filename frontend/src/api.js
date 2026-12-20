@@ -337,6 +337,20 @@ export const api = {
     });
   },
 
+  async getMyCourseProgress() {
+    return request('/courses/progress/me', {
+      headers: getHeaders()
+    });
+  },
+
+  async setTopicProgress(id, topicId, done) {
+    return request(`/courses/${id}/progress/${encodeURIComponent(topicId)}`, {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify({ done })
+    });
+  },
+
   async saveCourseContent(id, content) {
     return request(`/courses/${id}/content`, {
       method: 'PUT',

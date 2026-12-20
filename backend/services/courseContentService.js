@@ -104,6 +104,16 @@ async function canReadCourseContent(user, course) {
   ));
 }
 
+async function loadDoneTopicIds(studentId, courseId, topics) {
+  const existing = new Set(topics.map((topic) => topic.id));
+  const rows = await db.all(
+    'SELECT topic_id FROM course_topic_progress WHERE student_id = ? AND course_id = ? ORDER BY completed_at',
+    [studentId, courseId]
+  );
+  // Topics the teacher has since removed are ignored rather than counted.
+  return rows.map((item) => item.topic_id).filter((id) => existing.has(id));
+}
+
 async function getCourseContent({ requester, courseId }) {
   const course = await loadCourse(courseId);
   if (!await canReadCourseContent(requester, course)) {
@@ -115,9 +125,13 @@ async function getCourseContent({ requester, courseId }) {
      WHERE cc.course_id = ?`,
     [course.id]
   );
+  const topics = parseJsonArray(row?.topics);
   return {
     courseId: course.id,
-    topics: parseJsonArray(row?.topics),
+    topics,
+    progressDone: requester.role === 'student'
+      ? await loadDoneTopicIds(requester.id, course.id, topics)
+      : [],
     materials: parseJsonArray(row?.materials),
     updatedAt: row?.updated_at || null,
     updatedByName: row?.updated_by_name || null,
@@ -163,4 +177,51 @@ async function saveCourseContent({ requester, courseId, data, requestId }) {
   return getCourseContent({ requester, courseId: course.id });
 }
 
-module.exports = { getCourseContent, saveCourseContent, normalizeCourseContent };
+// A student marks one topic of an enrolled course as done or not done.
+async function setTopicProgress({ requester, courseId, topicId, done }) {
+  if (requester.role !== 'student') throw createServiceError(403, 'Only students track topic progress');
+  const course = await loadCourse(courseId);
+  if (!await canReadCourseContent(requester, course)) {
+    throw createServiceError(403, 'Enroll in the course to track its topics');
+  }
+  const id = itemId(topicId, 'Topic id');
+  if (typeof done !== 'boolean') throw createServiceError(400, 'done must be true or false');
+  const row = await db.get('SELECT topics FROM course_content WHERE course_id = ?', [course.id]);
+  const topics = parseJsonArray(row?.topics);
+  if (!topics.some((topic) => topic.id === id)) throw createServiceError(404, 'Topic not found in this course');
+
+  if (done) {
+    await db.run(
+      `INSERT INTO course_topic_progress (student_id, course_id, topic_id) VALUES (?, ?, ?)
+       ON CONFLICT (student_id, course_id, topic_id) DO NOTHING`,
+      [requester.id, course.id, id]
+    );
+  } else {
+    await db.run(
+      'DELETE FROM course_topic_progress WHERE student_id = ? AND course_id = ? AND topic_id = ?',
+      [requester.id, course.id, id]
+    );
+  }
+  const progressDone = await loadDoneTopicIds(requester.id, course.id, topics);
+  return { courseId: course.id, progressDone, total: topics.length };
+}
+
+// Progress of the signed-in student across enrolled courses: { [courseId]: { done, total } }.
+async function getMyCourseProgress({ requester }) {
+  if (requester.role !== 'student') return {};
+  const rows = await db.all(
+    `SELECT e.course_id, cc.topics
+     FROM course_enrollments e LEFT JOIN course_content cc ON cc.course_id = e.course_id
+     WHERE e.student_id = ?`,
+    [requester.id]
+  );
+  const result = {};
+  for (const row of rows) {
+    const topics = parseJsonArray(row.topics);
+    const done = await loadDoneTopicIds(requester.id, row.course_id, topics);
+    result[row.course_id] = { done: done.length, total: topics.length };
+  }
+  return result;
+}
+
+module.exports = { getCourseContent, saveCourseContent, normalizeCourseContent, setTopicProgress, getMyCourseProgress };

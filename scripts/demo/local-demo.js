@@ -60,6 +60,15 @@ async function main() {
   Object.assign(process.env, demoEnvironment(path.join(directory, 'demo.db'), url, password));
   db = require('../../backend/config/database');
   await require('../../backend/seeds/seed')();
+  // Baseline the audit chain and keep a checkpoint next to the disposable database, so
+  // "Verify integrity" in the Security Center works on the demo. A real deployment keeps
+  // the checkpoint outside the database host (see docs).
+  const audit = require('../../backend/services/auditIntegrityService');
+  await audit.initializeAuditChain();
+  const baseline = await audit.verifyAuditChain();
+  const checkpointPath = path.join(directory, 'audit-checkpoint.json');
+  await require('../../backend/security/auditCheckpoint').exportCheckpoint(checkpointPath, baseline.checkpoint);
+  process.env.AUDIT_CHECKPOINT_PATH = checkpointPath;
   backend = await require('../../backend/server').startServer(0, '127.0.0.1');
   if (backend.address().address !== '127.0.0.1') throw new Error('Demo API must remain loopback-only');
   console.log('\nDISPOSABLE CAMPUSOS DEMO - NO REAL DATA');

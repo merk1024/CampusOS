@@ -6,6 +6,7 @@ const db = require('../config/database');
 const { logSystemAudit } = require('../utils/platformOps');
 const { hasAdminAccess } = require('../utils/access');
 
+const { timeSlotsOverlap } = require('../utils/timeSlots');
 const canManageCourse = async (user, courseId) => hasAdminAccess(user) || Boolean(courseId && await db.get(
   'SELECT id FROM courses WHERE id = ? AND teacher_id = ?', [courseId, user.id]
 ));
@@ -156,11 +157,14 @@ const inScheduleTransaction = (work) => db.transaction(async (tx) => {
 });
 
 const findScheduleConflict = async (entry, excludeId = null) => {
-  const candidates = await db.all(
+  // Same day, then any overlapping time range: old single-start rows ("09:00") clash with
+  // the current 40-minute slots they cover.
+  const sameDay = await db.all(
     `${SCHEDULE_SELECT}
-     WHERE s.day = ? AND s.time_slot = ?${excludeId ? ' AND s.id <> ?' : ''}`,
-    excludeId ? [entry.day, entry.timeSlot, excludeId] : [entry.day, entry.timeSlot]
+     WHERE s.day = ?${excludeId ? ' AND s.id <> ?' : ''}`,
+    excludeId ? [entry.day, excludeId] : [entry.day]
   );
+  const candidates = sameDay.filter((other) => timeSlotsOverlap(other.time_slot, entry.timeSlot));
   if (!candidates.length) return null;
 
   const sameLesson = (other) => (entry.courseId

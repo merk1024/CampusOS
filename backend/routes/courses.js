@@ -23,7 +23,7 @@ const {
   unenrollStudentFromCourse,
   updateCourse
 } = require('../services/courseService');
-const { getCourseContent, saveCourseContent } = require('../services/courseContentService');
+const { getCourseContent, saveCourseContent, setTopicProgress, getMyCourseProgress } = require('../services/courseContentService');
 const { getServiceErrorStatus } = require('../services/serviceError');
 
 const respondWithServiceError = (res, error, label) => {
@@ -176,6 +176,27 @@ router.get('/:id/roster', auth, isTeacherOrAdmin, async (req, res) => {
     res.json(roster);
   } catch (error) {
     respondWithServiceError(res, error, 'Get course roster error:');
+  }
+});
+
+router.get('/progress/me', auth, async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store').json(await getMyCourseProgress({ requester: req.user }));
+  } catch (error) {
+    respondWithServiceError(res, error, 'Get course progress error:');
+  }
+});
+
+router.put('/:id/progress/:topicId', auth, async (req, res) => {
+  try {
+    res.json(await setTopicProgress({
+      requester: req.user,
+      courseId: req.params.id,
+      topicId: req.params.topicId,
+      done: req.body?.done
+    }));
+  } catch (error) {
+    respondWithServiceError(res, error, 'Save topic progress error:');
   }
 });
 

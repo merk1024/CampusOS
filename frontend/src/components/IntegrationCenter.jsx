@@ -3,6 +3,129 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import EmptyState from './EmptyState';
 import StatusBanner from './StatusBanner';
+import { confirmAction } from './appDialogService';
+
+const COPY = {
+  English: {
+    bucket: { source: 'Source rows', campus: 'CampusOS rows', matched: 'Matched', mismatched: 'Mismatched', onlySource: 'Only in source', onlyCampus: 'Only in CampusOS' },
+    integration: 'Integration',
+    findings: (count) => `${count} finding(s)`,
+    overviewError: 'Integration overview is unavailable',
+    overviewErrorMessage: 'CampusOS could not load the integration overview right now.',
+    subjectAnalyzed: 'Subject selection snapshot analyzed',
+    subjectAnalyzedMessage: (selections, findings) => `CampusOS processed ${selections} external selections and found ${findings} issue(s) to review.`,
+    subjectFailed: 'Subject selection analysis failed',
+    subjectFailedMessage: 'CampusOS could not analyze the provided subject selection snapshot.',
+    overrideConfirm: 'Apply the external snapshot to CampusOS? Course and enrollment records will be created or updated from the pasted data.',
+    overrideConfirmLabel: 'Apply override',
+    overrideDone: 'Manual override applied',
+    overrideDoneMessage: (courses, selections) => `CampusOS updated ${courses} course record(s) and ${selections} selection record(s) from the external snapshot.`,
+    overrideFailed: 'Manual override failed',
+    overrideFailedMessage: 'CampusOS could not apply the subject selection override.',
+    academicAnalyzed: 'Academic records snapshot analyzed',
+    academicAnalyzedMessage: (grades, attendance) => `CampusOS compared ${grades} grades and ${attendance} attendance rows against the current portal data.`,
+    academicFailed: 'Academic records analysis failed',
+    academicFailedMessage: 'CampusOS could not analyze the grades and attendance snapshot.',
+    eyebrow: 'Integration Layer',
+    title: 'CampusOS Integration Center',
+    intro: 'Run read-only snapshot analysis across subject selection, grades, and attendance systems, then apply safe admin overrides where CampusOS should absorb the external result.',
+    students: 'Students', courses: 'Courses', enrollments: 'Enrollments', grades: 'Grades', attendance: 'Attendance',
+    openFindings: 'Open integration findings',
+    subjectTitle: 'Subject Selection Snapshot',
+    subjectIntro: 'Use this with exports from systems that manage course selection and enrollment decisions.',
+    sourceLabel: 'Source label',
+    coursesCsv: 'Courses CSV / TSV',
+    enrollmentsCsv: 'Selections / Enrollments CSV / TSV',
+    loadExample: 'Load example',
+    analyzing: 'Analyzing...',
+    analyzeSnapshot: 'Analyze snapshot',
+    applying: 'Applying override...',
+    applyOverride: 'Apply manual override',
+    externalCourses: 'external courses',
+    externalSelections: 'external selections',
+    pendingConflicts: 'pending conflicts',
+    subjectFindings: 'Subject selection findings',
+    noSubjectConflicts: 'No subject-selection conflicts',
+    noSubjectConflictsBody: 'The current export lines up with CampusOS on the compared selection entities.',
+    readOnly: 'Read-only integration',
+    noSubjectSnapshot: 'No subject-selection snapshot analyzed yet',
+    noSubjectSnapshotBody: 'Paste external course and enrollment exports, then run the analyzer to see how CampusOS lines up with the source system.',
+    academicTitle: 'Grades and Attendance Snapshot',
+    academicIntro: 'Use this with exports from academic record systems to compare grades and presence signals without writing into CampusOS.',
+    gradesCsv: 'Grades CSV / TSV',
+    attendanceCsv: 'Attendance CSV / TSV',
+    analyzeAcademic: 'Analyze academic records',
+    externalGrades: 'external grades',
+    externalAttendance: 'external attendance',
+    needsReview: 'records needing review',
+    academicFindings: 'Academic record findings',
+    noAcademicConflicts: 'No grades or attendance conflicts',
+    noAcademicConflictsBody: 'CampusOS and the external academic record export currently line up on the compared fields.',
+    noAcademicSnapshot: 'No academic-record snapshot analyzed yet',
+    noAcademicSnapshotBody: 'Paste grades and attendance exports to compare external academic records against the current CampusOS view.',
+    status: { match: 'match', mismatch: 'mismatch', only_in_source: 'only in source', only_in_campusos: 'only in CampusOS' }
+  },
+  Kyrgyz: {
+    bucket: { source: 'Булактагы саптар', campus: 'CampusOS саптары', matched: 'Дал келди', mismatched: 'Дал келген жок', onlySource: 'Булакта гана', onlyCampus: 'CampusOSто гана' },
+    integration: 'Интеграция',
+    findings: (count) => `${count} табылга`,
+    overviewError: 'Интеграция боюнча сереп жеткиликсиз',
+    overviewErrorMessage: 'CampusOS азыр интеграция серебин жүктөй алган жок.',
+    subjectAnalyzed: 'Предмет тандоо экспорту талдоодон өттү',
+    subjectAnalyzedMessage: (selections, findings) => `CampusOS ${selections} тышкы тандоону иштетип, текшерүүгө ${findings} маселе тапты.`,
+    subjectFailed: 'Предмет тандоону талдоо ишке ашкан жок',
+    subjectFailedMessage: 'CampusOS берилген предмет тандоо экспортун талдай алган жок.',
+    overrideConfirm: 'Тышкы экспортту CampusOSко колдоносузбу? Курстар жана каттоолор коюлган маалыматтардын негизинде түзүлөт же жаңыртылат.',
+    overrideConfirmLabel: 'Колдонуу',
+    overrideDone: 'Кол менен жаңыртуу аткарылды',
+    overrideDoneMessage: (courses, selections) => `CampusOS тышкы экспорттон ${courses} курс жазуусун жана ${selections} тандоо жазуусун жаңыртты.`,
+    overrideFailed: 'Кол менен жаңыртуу ишке ашкан жок',
+    overrideFailedMessage: 'CampusOS предмет тандоо боюнча жаңыртууну колдоно алган жок.',
+    academicAnalyzed: 'Окуу жазууларынын экспорту талдоодон өттү',
+    academicAnalyzedMessage: (grades, attendance) => `CampusOS ${grades} бааны жана ${attendance} катышуу сабын порталдагы маалыматтар менен салыштырды.`,
+    academicFailed: 'Окуу жазууларын талдоо ишке ашкан жок',
+    academicFailedMessage: 'CampusOS баалар жана катышуу экспортун талдай алган жок.',
+    eyebrow: 'Интеграция катмары',
+    title: 'CampusOS интеграция борбору',
+    intro: 'Предмет тандоо, баалар жана катышуу системаларынын экспортун окуу режиминде гана талдаңыз, андан кийин CampusOS тышкы жыйынтыкты кабыл алышы керек болгон жерде администратордун коопсуз жаңыртуусун колдонуңуз.',
+    students: 'Студенттер', courses: 'Курстар', enrollments: 'Каттоолор', grades: 'Баалар', attendance: 'Катышуу',
+    openFindings: 'Ачык интеграция табылгалары',
+    subjectTitle: 'Предмет тандоо экспорту',
+    subjectIntro: 'Курс тандоону жана каттоону башкарган системалардын экспорту менен колдонуңуз.',
+    sourceLabel: 'Булактын аталышы',
+    coursesCsv: 'Курстар, CSV / TSV',
+    enrollmentsCsv: 'Тандоолор / каттоолор, CSV / TSV',
+    loadExample: 'Мисалды жүктөө',
+    analyzing: 'Талдоо жүрүүдө...',
+    analyzeSnapshot: 'Экспортту талдоо',
+    applying: 'Колдонулууда...',
+    applyOverride: 'Кол менен жаңыртуу',
+    externalCourses: 'тышкы курс',
+    externalSelections: 'тышкы тандоо',
+    pendingConflicts: 'чечиле элек карама-каршылык',
+    subjectFindings: 'Предмет тандоо боюнча табылгалар',
+    noSubjectConflicts: 'Предмет тандоодо карама-каршылык жок',
+    noSubjectConflictsBody: 'Учурдагы экспорт салыштырылган жазуулар боюнча CampusOS менен дал келет.',
+    readOnly: 'Окуу режиминдеги интеграция',
+    noSubjectSnapshot: 'Предмет тандоо экспорту азырынча талдана элек',
+    noSubjectSnapshotBody: 'Курстардын жана каттоолордун тышкы экспортун коюп, CampusOS булак система менен канчалык дал келерин көрүү үчүн талдоону иштетиңиз.',
+    academicTitle: 'Баалар жана катышуу экспорту',
+    academicIntro: 'Окуу жазууларын жүргүзгөн системалардын экспорту менен бааларды жана катышууну CampusOSко жазбастан салыштыруу үчүн колдонуңуз.',
+    gradesCsv: 'Баалар, CSV / TSV',
+    attendanceCsv: 'Катышуу, CSV / TSV',
+    analyzeAcademic: 'Окуу жазууларын талдоо',
+    externalGrades: 'тышкы баа',
+    externalAttendance: 'тышкы катышуу',
+    needsReview: 'текшерүүнү талап кылган жазуу',
+    academicFindings: 'Окуу жазуулары боюнча табылгалар',
+    noAcademicConflicts: 'Баалар жана катышууда карама-каршылык жок',
+    noAcademicConflictsBody: 'CampusOS жана тышкы экспорт салыштырылган талаалар боюнча азыр дал келет.',
+    noAcademicSnapshot: 'Окуу жазууларынын экспорту азырынча талдана элек',
+    noAcademicSnapshotBody: 'Тышкы окуу жазууларын учурдагы CampusOS маалыматтары менен салыштыруу үчүн баалар жана катышуу экспортун коюңуз.',
+    status: { match: 'дал келди', mismatch: 'дал келген жок', only_in_source: 'булакта гана', only_in_campusos: 'CampusOSто гана' }
+  }
+};
+
 
 const DEFAULT_SUBJECT_FORM = {
   sourceName: 'My Alatoo Export',
@@ -20,7 +143,7 @@ const countFindingsByStatus = (findings = [], statuses = []) => (
   findings.filter((finding) => statuses.includes(finding.status)).length
 );
 
-function SummaryBucketGrid({ summary }) {
+function SummaryBucketGrid({ summary, copy }) {
   const buckets = Object.values(summary || {});
   if (buckets.length === 0) {
     return null;
@@ -32,12 +155,12 @@ function SummaryBucketGrid({ summary }) {
         <div key={bucket.label} className="integration-bucket-card">
           <strong>{bucket.label}</strong>
           <div className="integration-bucket-stats">
-            <span>Source rows: {bucket.rowsInExport ?? bucket.rowsInSource ?? 0}</span>
-            <span>CampusOS rows: {bucket.rowsInCampusOS ?? 0}</span>
-            <span>Matched: {bucket.matched ?? 0}</span>
-            <span>Mismatched: {bucket.mismatched ?? 0}</span>
-            <span>Only in source: {bucket.onlyInExport ?? bucket.onlyInSource ?? 0}</span>
-            <span>Only in CampusOS: {bucket.onlyInCampusOS ?? 0}</span>
+            <span>{copy.bucket.source}: {bucket.rowsInExport ?? bucket.rowsInSource ?? 0}</span>
+            <span>{copy.bucket.campus}: {bucket.rowsInCampusOS ?? 0}</span>
+            <span>{copy.bucket.matched}: {bucket.matched ?? 0}</span>
+            <span>{copy.bucket.mismatched}: {bucket.mismatched ?? 0}</span>
+            <span>{copy.bucket.onlySource}: {bucket.onlyInExport ?? bucket.onlyInSource ?? 0}</span>
+            <span>{copy.bucket.onlyCampus}: {bucket.onlyInCampusOS ?? 0}</span>
           </div>
         </div>
       ))}
@@ -45,12 +168,12 @@ function SummaryBucketGrid({ summary }) {
   );
 }
 
-function FindingsList({ title, findings, emptyTitle, emptyDescription }) {
+function FindingsList({ title, findings, emptyTitle, emptyDescription, copy }) {
   if (!Array.isArray(findings) || findings.length === 0) {
     return (
       <EmptyState
         compact
-        eyebrow="Integration"
+        eyebrow={copy.integration}
         title={emptyTitle}
         description={emptyDescription}
         className="integration-empty-state"
@@ -62,7 +185,7 @@ function FindingsList({ title, findings, emptyTitle, emptyDescription }) {
     <section className="integration-findings-card">
       <div className="integration-section-head">
         <h4>{title}</h4>
-        <span>{findings.length} finding(s)</span>
+        <span>{copy.findings(findings.length)}</span>
       </div>
 
       <div className="integration-findings-list">
@@ -73,7 +196,7 @@ function FindingsList({ title, findings, emptyTitle, emptyDescription }) {
               <span>{finding.key}</span>
             </div>
             <div className="integration-finding-meta">
-              <span>{finding.status.replace(/_/g, ' ')}</span>
+              <span>{copy.status[finding.status] || finding.status.replace(/_/g, ' ')}</span>
               {Array.isArray(finding.differences) && finding.differences.length > 0 ? (
                 <span>{finding.differences.map((difference) => difference.field).join(', ')}</span>
               ) : null}
@@ -85,7 +208,8 @@ function FindingsList({ title, findings, emptyTitle, emptyDescription }) {
   );
 }
 
-export default function IntegrationCenter() {
+export default function IntegrationCenter({ language = 'English' }) {
+  const copy = COPY[language] || COPY.English;
   const [loadingOverview, setLoadingOverview] = useState(true);
   const [campusOverview, setCampusOverview] = useState(null);
   const [templates, setTemplates] = useState({
@@ -113,8 +237,8 @@ export default function IntegrationCenter() {
       } catch (error) {
         setStatusBanner({
           tone: 'error',
-          title: 'Integration overview is unavailable',
-          message: error.message || 'CampusOS could not load the integration overview right now.'
+          title: copy.overviewError,
+          message: error.message || copy.overviewErrorMessage
         });
       } finally {
         setLoadingOverview(false);
@@ -122,6 +246,8 @@ export default function IntegrationCenter() {
     };
 
     loadOverview();
+  // Load once; the language only changes labels.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const refreshOverview = async () => {
@@ -137,14 +263,14 @@ export default function IntegrationCenter() {
       setSubjectAnalysis(result);
       setStatusBanner({
         tone: 'success',
-        title: 'Subject selection snapshot analyzed',
-        message: `CampusOS processed ${result?.overview?.externalSelections || 0} external selections and found ${result?.overview?.totalFindings || 0} issue(s) to review.`
+        title: copy.subjectAnalyzed,
+        message: copy.subjectAnalyzedMessage(result?.overview?.externalSelections || 0, result?.overview?.totalFindings || 0)
       });
     } catch (error) {
       setStatusBanner({
         tone: 'error',
-        title: 'Subject selection analysis failed',
-        message: error.message || 'CampusOS could not analyze the provided subject selection snapshot.'
+        title: copy.subjectFailed,
+        message: error.message || copy.subjectFailedMessage
       });
     } finally {
       setSubjectLoading(false);
@@ -152,6 +278,8 @@ export default function IntegrationCenter() {
   };
 
   const handleApplySubjectSelectionOverride = async () => {
+    const confirmed = await confirmAction({ message: copy.overrideConfirm, confirmLabel: copy.overrideConfirmLabel, danger: true });
+    if (!confirmed) return;
     setSubjectApplying(true);
     try {
       const result = await api.applySubjectSelectionOverride(subjectForm);
@@ -159,16 +287,16 @@ export default function IntegrationCenter() {
       const changedSelections = Number(result?.summary?.enrollments?.create || 0) + Number(result?.summary?.enrollments?.update || 0);
       setStatusBanner({
         tone: 'success',
-        title: 'Manual override applied',
-        message: `CampusOS updated ${changedCourses} course record(s) and ${changedSelections} selection record(s) from the external snapshot.`
+        title: copy.overrideDone,
+        message: copy.overrideDoneMessage(changedCourses, changedSelections)
       });
       setSubjectAnalysis(null);
       await refreshOverview();
     } catch (error) {
       setStatusBanner({
         tone: 'error',
-        title: 'Manual override failed',
-        message: error.message || 'CampusOS could not apply the subject selection override.'
+        title: copy.overrideFailed,
+        message: error.message || copy.overrideFailedMessage
       });
     } finally {
       setSubjectApplying(false);
@@ -182,14 +310,14 @@ export default function IntegrationCenter() {
       setAcademicAnalysis(result);
       setStatusBanner({
         tone: 'success',
-        title: 'Academic records snapshot analyzed',
-        message: `CampusOS compared ${result?.overview?.externalGrades || 0} grades and ${result?.overview?.externalAttendance || 0} attendance rows against the current portal data.`
+        title: copy.academicAnalyzed,
+        message: copy.academicAnalyzedMessage(result?.overview?.externalGrades || 0, result?.overview?.externalAttendance || 0)
       });
     } catch (error) {
       setStatusBanner({
         tone: 'error',
-        title: 'Academic records analysis failed',
-        message: error.message || 'CampusOS could not analyze the grades and attendance snapshot.'
+        title: copy.academicFailed,
+        message: error.message || copy.academicFailedMessage
       });
     } finally {
       setAcademicLoading(false);
@@ -202,9 +330,9 @@ export default function IntegrationCenter() {
     <div className="page integration-page">
       <div className="page-header integration-header">
         <div>
-          <span className="integration-eyebrow">Integration Layer</span>
-          <h1>CampusOS Integration Center</h1>
-          <p>Run read-only snapshot analysis across subject selection, grades, and attendance systems, then apply safe admin overrides where CampusOS should absorb the external result.</p>
+          <span className="integration-eyebrow">{copy.eyebrow}</span>
+          <h1>{copy.title}</h1>
+          <p>{copy.intro}</p>
         </div>
       </div>
 
@@ -213,27 +341,27 @@ export default function IntegrationCenter() {
       {loadingOverview ? null : (
         <div className="integration-overview-grid">
           <div className="integration-overview-card">
-            <span>Students</span>
+            <span>{copy.students}</span>
             <strong>{campusOverview?.students || 0}</strong>
           </div>
           <div className="integration-overview-card">
-            <span>Courses</span>
+            <span>{copy.courses}</span>
             <strong>{campusOverview?.courses || 0}</strong>
           </div>
           <div className="integration-overview-card">
-            <span>Enrollments</span>
+            <span>{copy.enrollments}</span>
             <strong>{campusOverview?.enrollments || 0}</strong>
           </div>
           <div className="integration-overview-card">
-            <span>Grades</span>
+            <span>{copy.grades}</span>
             <strong>{campusOverview?.grades || 0}</strong>
           </div>
           <div className="integration-overview-card">
-            <span>Attendance</span>
+            <span>{copy.attendance}</span>
             <strong>{campusOverview?.attendanceRecords || 0}</strong>
           </div>
           <div className="integration-overview-card highlight">
-            <span>Open integration findings</span>
+            <span>{copy.openFindings}</span>
             <strong>{unifiedConflictCount}</strong>
           </div>
         </div>
@@ -243,14 +371,14 @@ export default function IntegrationCenter() {
         <section className="integration-panel">
           <div className="integration-section-head">
             <div>
-              <h3>Subject Selection Snapshot</h3>
-              <p>Use this with exports from systems that manage course selection and enrollment decisions.</p>
+              <h3>{copy.subjectTitle}</h3>
+              <p>{copy.subjectIntro}</p>
             </div>
           </div>
 
           <div className="integration-form-grid">
             <label className="integration-field">
-              <span>Source label</span>
+              <span>{copy.sourceLabel}</span>
               <input
                 value={subjectForm.sourceName}
                 onChange={(event) => setSubjectForm((current) => ({ ...current, sourceName: event.target.value }))}
@@ -259,7 +387,7 @@ export default function IntegrationCenter() {
             </label>
 
             <label className="integration-field integration-field-wide">
-              <span>Courses CSV / TSV</span>
+              <span>{copy.coursesCsv}</span>
               <textarea
                 value={subjectForm.coursesCsvText}
                 onChange={(event) => setSubjectForm((current) => ({ ...current, coursesCsvText: event.target.value }))}
@@ -268,7 +396,7 @@ export default function IntegrationCenter() {
             </label>
 
             <label className="integration-field integration-field-wide">
-              <span>Selections / Enrollments CSV / TSV</span>
+              <span>{copy.enrollmentsCsv}</span>
               <textarea
                 value={subjectForm.enrollmentsCsvText}
                 onChange={(event) => setSubjectForm((current) => ({ ...current, enrollmentsCsvText: event.target.value }))}
@@ -283,13 +411,13 @@ export default function IntegrationCenter() {
               coursesCsvText: templates.subjectSelection?.courses || '',
               enrollmentsCsvText: templates.subjectSelection?.enrollments || ''
             })}>
-              Load example
+              {copy.loadExample}
             </button>
             <button type="button" className="btn-secondary" onClick={handleAnalyzeSubjectSelection} disabled={subjectLoading}>
-              {subjectLoading ? 'Analyzing...' : 'Analyze snapshot'}
+              {subjectLoading ? copy.analyzing : copy.analyzeSnapshot}
             </button>
             <button type="button" className="btn-primary" onClick={handleApplySubjectSelectionOverride} disabled={subjectApplying}>
-              {subjectApplying ? 'Applying override...' : 'Apply manual override'}
+              {subjectApplying ? copy.applying : copy.applyOverride}
             </button>
           </div>
 
@@ -298,32 +426,33 @@ export default function IntegrationCenter() {
               <div className="integration-mini-stats">
                 <div>
                   <strong>{subjectAnalysis.overview.externalCourses}</strong>
-                  <span>external courses</span>
+                  <span>{copy.externalCourses}</span>
                 </div>
                 <div>
                   <strong>{subjectAnalysis.overview.externalSelections}</strong>
-                  <span>external selections</span>
+                  <span>{copy.externalSelections}</span>
                 </div>
                 <div>
                   <strong>{subjectAnalysis.overview.pendingCourseConflicts + subjectAnalysis.overview.pendingSelectionConflicts}</strong>
-                  <span>pending conflicts</span>
+                  <span>{copy.pendingConflicts}</span>
                 </div>
               </div>
 
-              <SummaryBucketGrid summary={subjectAnalysis.summary} />
+              <SummaryBucketGrid summary={subjectAnalysis.summary} copy={copy} />
               <FindingsList
-                title="Subject selection findings"
+                title={copy.subjectFindings}
                 findings={subjectAnalysis.findings}
-                emptyTitle="No subject-selection conflicts"
-                emptyDescription="The current export lines up with CampusOS on the compared selection entities."
+                emptyTitle={copy.noSubjectConflicts}
+                emptyDescription={copy.noSubjectConflictsBody}
+                copy={copy}
               />
             </>
           ) : (
             <EmptyState
               compact
-              eyebrow="Read-only integration"
-              title="No subject-selection snapshot analyzed yet"
-              description="Paste external course and enrollment exports, then run the analyzer to see how CampusOS lines up with the source system."
+              eyebrow={copy.readOnly}
+              title={copy.noSubjectSnapshot}
+              description={copy.noSubjectSnapshotBody}
               className="integration-empty-state"
             />
           )}
@@ -332,14 +461,14 @@ export default function IntegrationCenter() {
         <section className="integration-panel">
           <div className="integration-section-head">
             <div>
-              <h3>Grades and Attendance Snapshot</h3>
-              <p>Use this with exports from academic record systems to compare grades and presence signals without writing into CampusOS.</p>
+              <h3>{copy.academicTitle}</h3>
+              <p>{copy.academicIntro}</p>
             </div>
           </div>
 
           <div className="integration-form-grid">
             <label className="integration-field">
-              <span>Source label</span>
+              <span>{copy.sourceLabel}</span>
               <input
                 value={academicForm.sourceName}
                 onChange={(event) => setAcademicForm((current) => ({ ...current, sourceName: event.target.value }))}
@@ -348,7 +477,7 @@ export default function IntegrationCenter() {
             </label>
 
             <label className="integration-field integration-field-wide">
-              <span>Grades CSV / TSV</span>
+              <span>{copy.gradesCsv}</span>
               <textarea
                 value={academicForm.gradesCsvText}
                 onChange={(event) => setAcademicForm((current) => ({ ...current, gradesCsvText: event.target.value }))}
@@ -357,7 +486,7 @@ export default function IntegrationCenter() {
             </label>
 
             <label className="integration-field integration-field-wide">
-              <span>Attendance CSV / TSV</span>
+              <span>{copy.attendanceCsv}</span>
               <textarea
                 value={academicForm.attendanceCsvText}
                 onChange={(event) => setAcademicForm((current) => ({ ...current, attendanceCsvText: event.target.value }))}
@@ -372,10 +501,10 @@ export default function IntegrationCenter() {
               gradesCsvText: templates.academicRecords?.grades || '',
               attendanceCsvText: templates.academicRecords?.attendance || ''
             })}>
-              Load example
+              {copy.loadExample}
             </button>
             <button type="button" className="btn-primary" onClick={handleAnalyzeAcademicRecords} disabled={academicLoading}>
-              {academicLoading ? 'Analyzing...' : 'Analyze academic records'}
+              {academicLoading ? copy.analyzing : copy.analyzeAcademic}
             </button>
           </div>
 
@@ -384,32 +513,33 @@ export default function IntegrationCenter() {
               <div className="integration-mini-stats">
                 <div>
                   <strong>{academicAnalysis.overview.externalGrades}</strong>
-                  <span>external grades</span>
+                  <span>{copy.externalGrades}</span>
                 </div>
                 <div>
                   <strong>{academicAnalysis.overview.externalAttendance}</strong>
-                  <span>external attendance</span>
+                  <span>{copy.externalAttendance}</span>
                 </div>
                 <div>
                   <strong>{countFindingsByStatus(academicAnalysis.findings, ['mismatch', 'only_in_source'])}</strong>
-                  <span>records needing review</span>
+                  <span>{copy.needsReview}</span>
                 </div>
               </div>
 
-              <SummaryBucketGrid summary={academicAnalysis.summary} />
+              <SummaryBucketGrid summary={academicAnalysis.summary} copy={copy} />
               <FindingsList
-                title="Academic record findings"
+                title={copy.academicFindings}
                 findings={academicAnalysis.findings}
-                emptyTitle="No grades or attendance conflicts"
-                emptyDescription="CampusOS and the external academic record export currently line up on the compared fields."
+                emptyTitle={copy.noAcademicConflicts}
+                emptyDescription={copy.noAcademicConflictsBody}
+                copy={copy}
               />
             </>
           ) : (
             <EmptyState
               compact
-              eyebrow="Read-only integration"
-              title="No academic-record snapshot analyzed yet"
-              description="Paste grades and attendance exports to compare external academic records against the current CampusOS view."
+              eyebrow={copy.readOnly}
+              title={copy.noAcademicSnapshot}
+              description={copy.noAcademicSnapshotBody}
               className="integration-empty-state"
             />
           )}
