@@ -13,6 +13,9 @@
 .login-page::before {
   content: '';
   position: absolute;
+  /* Decorative only: must never sit over the form or take taps (mobile login bug). */
+  pointer-events: none;
+  z-index: 0;
   inset: auto -12% -18% auto;
   width: 36rem;
   height: 36rem;
@@ -23,6 +26,8 @@
 .login-page::after {
   content: '';
   position: absolute;
+  pointer-events: none;
+  z-index: 0;
   inset: -18% auto auto -8%;
   width: 28rem;
   height: 28rem;
@@ -37,6 +42,8 @@
 }
 
 .login-container {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: 1fr 1fr;
   max-width: 1180px;

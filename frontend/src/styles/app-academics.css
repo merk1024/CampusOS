@@ -1026,6 +1026,7 @@
 .exam-form-card::before {
   content: '';
   position: absolute;
+  pointer-events: none;
   inset: 0 0 auto;
   height: 4px;
   background: linear-gradient(90deg, #1596ee 0%, #22c55e 52%, #f59e0b 100%);
