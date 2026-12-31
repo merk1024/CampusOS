@@ -1185,3 +1185,182 @@
     padding-top: 0;
   }
 }
+
+/* ---------- Minimal roster (Dec 2026): progress, one search, full-word statuses ---------- */
+.att-progress {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.25rem 0 1rem;
+}
+
+.att-progress-text strong {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.att-progress-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 70%, transparent 30%);
+  overflow: hidden;
+}
+
+.att-progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #047857;
+  transition: width 0.2s ease;
+}
+
+.att-toolbar-minimal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.att-minimal-search {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: block;
+}
+
+.att-minimal-search input {
+  width: 100%;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 0 0.9rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+/* Compact class cards: one line of details, one status line. */
+.att-session-card .att-session-main span {
+  overflow-wrap: anywhere;
+}
+
+.att-session-card .att-session-footer {
+  margin-top: 0.35rem;
+}
+
+.att-all-present {
+  min-height: 46px;
+  padding: 0 1.1rem;
+  border-radius: 12px;
+  border: 1px solid rgba(4, 120, 87, 0.35);
+  background: rgba(16, 185, 129, 0.1);
+  color: #065f46;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.att-all-present:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.att-roster-minimal {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.att-roster-minimal .att-student-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+}
+
+.att-roster-minimal .att-student-info {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.att-roster-minimal .att-student-info span {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.att-status-segment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.att-status-option {
+  min-height: 40px;
+  padding: 0 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.att-status-option:hover {
+  color: var(--text);
+}
+
+.att-status-option:focus-visible,
+.att-all-present:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.att-status-option.active.present { color: #ffffff; background: #047857; border-color: #047857; }
+.att-status-option.active.late { color: #ffffff; background: #92400e; border-color: #92400e; }
+.att-status-option.active.excused { color: #ffffff; background: #4338ca; border-color: #4338ca; }
+.att-status-option.active.absent { color: #ffffff; background: #b91c1c; border-color: #b91c1c; }
+
+@media (max-width: 768px) {
+  .att-roster-minimal .att-student-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .att-status-segment {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .att-all-present {
+    width: 100%;
+  }
+
+  /* Grid items must be allowed to shrink, or the strip below widens the whole column. */
+  .att-management-grid > * {
+    min-width: 0;
+  }
+
+  /* Classes become a horizontal strip, so the roster starts right below it. */
+  .att-session-list {
+    flex-direction: row;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 0.4rem;
+  }
+
+  .att-session-card {
+    flex: 0 0 min(78%, 260px);
+    scroll-snap-align: start;
+    padding: 0.8rem;
+  }
+}

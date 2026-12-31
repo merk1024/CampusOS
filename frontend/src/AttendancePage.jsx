@@ -4,16 +4,9 @@ import './AttendancePage.css';
 import { api } from './api';
 import EmptyState from './components/EmptyState';
 import StatusBanner from './components/StatusBanner';
-import { canManageAcademicRecords, hasAdminAccess } from './roles';
+import { canManageAcademicRecords } from './roles';
 import { tr, weekdayLabel } from './i18n';
 
-const ATTENDANCE_UI_KEY = 'attendance_ui_preferences';
-const STATUS_SHORTCUTS = {
-  present: 'P',
-  late: 'L',
-  excused: 'E',
-  absent: 'A'
-};
 const ATTENDANCE_COPY = {
   English: {
     noDate: 'No date',
@@ -123,7 +116,11 @@ const ATTENDANCE_COPY = {
       rosterHint: 'Only the roster scrolls, not the save action',
       quickSet: 'Quick set',
       setStatus: 'Set status',
-      saveHint: (saved, total, visible) => `Saved: ${saved} of ${total} | Visible now: ${visible}`,
+      progress: (marked, total) => `${marked} of ${total} marked`,
+      markAllPresent: 'Mark the rest present',
+      statusFor: (name) => `Attendance status for ${name}`,
+      unsavedChanges: 'Unsaved changes',
+      allSaved: 'All changes saved',
       saving: 'Saving...',
       saveAttendance: 'Save attendance',
       chooseStatusFirst: 'Choose at least one attendance status before saving.',
@@ -264,7 +261,11 @@ const ATTENDANCE_COPY = {
       rosterHint: 'Сактоо баскычы эмес, тизме гана жылдырылат',
       quickSet: 'Тез коюу',
       setStatus: 'Статус коюу',
-      saveHint: (saved, total, visible) => `Сакталган: ${saved} / ${total} | Азыр көрүнгөнү: ${visible}`,
+      progress: (marked, total) => `${total} студенттен ${marked} белгиленди`,
+      markAllPresent: 'Калгандарын катышты деп белгилөө',
+      statusFor: (name) => `${name}: катышуу статусу`,
+      unsavedChanges: 'Сакталбаган өзгөртүүлөр бар',
+      allSaved: 'Баары сакталды',
       saving: 'Сакталып жатат...',
       saveAttendance: 'Катышууну сактоо',
       chooseStatusFirst: 'Сактоодон мурун жок дегенде бир катышуу статусун тандаңыз.',
@@ -310,32 +311,6 @@ const EMPTY_SUMMARY = {
   excused: 0,
   marked: 0,
   unmarked: 0
-};
-
-const readAttendancePreferences = () => {
-  try {
-    const stored = JSON.parse(localStorage.getItem(ATTENDANCE_UI_KEY));
-    return {
-      compactMode: Boolean(stored?.compactMode),
-      rosterFilter: stored?.rosterFilter || 'all',
-      layoutMode: stored?.layoutMode === 'table' ? 'table' : 'cards'
-    };
-  } catch {
-    return {
-      compactMode: false,
-      rosterFilter: 'all',
-      layoutMode: 'cards'
-    };
-  }
-};
-
-const writeAttendancePreferences = (patch) => {
-  const nextValue = {
-    ...readAttendancePreferences(),
-    ...patch
-  };
-  localStorage.setItem(ATTENDANCE_UI_KEY, JSON.stringify(nextValue));
-  return nextValue;
 };
 
 const getTodayDate = () => {
@@ -442,54 +417,6 @@ function StatusBadge({ status, labels }) {
     <span className={`att-status-badge ${normalizedStatus}`}>
       {labels[normalizedStatus] || labels.unmarked}
     </span>
-  );
-}
-
-function AttendanceQuickStatusButtons({ value, onChange, compact = false, statusOptions, clearLabel, clearTitle }) {
-  return (
-    <div className={`att-status-matrix ${compact ? 'compact' : ''}`}>
-      {statusOptions.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          className={`att-status-quick ${value === option.value ? 'active' : ''} ${option.value}`}
-          onClick={() => onChange(option.value)}
-          title={option.label}
-        >
-          {STATUS_SHORTCUTS[option.value]}
-        </button>
-      ))}
-      <button
-        type="button"
-        className={`att-status-quick clear ${!value ? 'active' : ''}`}
-        onClick={() => onChange('')}
-        title={clearTitle}
-      >
-        {clearLabel}
-      </button>
-    </div>
-  );
-}
-
-function AttendanceSummary({ summary, labels }) {
-  const cards = [
-    { label: labels[0], value: summary.marked },
-    { label: labels[1], value: summary.present },
-    { label: labels[2], value: summary.late },
-    { label: labels[3], value: summary.excused },
-    { label: labels[4], value: summary.absent },
-    { label: labels[5], value: summary.unmarked }
-  ];
-
-  return (
-    <div className="att-summary-grid">
-      {cards.map((card) => (
-        <div key={card.label} className="att-summary-card">
-          <strong>{card.value}</strong>
-          <span>{card.label}</span>
-        </div>
-      ))}
-    </div>
   );
 }
 
@@ -704,11 +631,9 @@ function AttendanceAnalyticsPanel({
   );
 }
 
-function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
+function TeacherAttendance({ language = 'English', locale = 'en-GB' }) {
   const copy = ATTENDANCE_COPY[language] || ATTENDANCE_COPY.English;
   const statusOptions = getStatusOptions(language);
-  const statusLabels = getStatusLabels(language);
-  const initialPreferences = readAttendancePreferences();
   const [selectedDate, setSelectedDate] = useState(getTodayDate);
   const [analyticsRange, setAnalyticsRange] = useState(createDefaultAnalyticsRange);
   const [analytics, setAnalytics] = useState(null);
@@ -717,7 +642,6 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
   const [selectedSession, setSelectedSession] = useState(null);
   const [students, setStudents] = useState([]);
   const [draftStatuses, setDraftStatuses] = useState({});
-  const [savedSummary, setSavedSummary] = useState(EMPTY_SUMMARY);
   const [search, setSearch] = useState('');
   const [loadingSessions, setLoadingSessions] = useState(true);
   const [loadingRoster, setLoadingRoster] = useState(false);
@@ -726,24 +650,6 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
   const [error, setError] = useState('');
   const [analyticsError, setAnalyticsError] = useState('');
   const [notice, setNotice] = useState('');
-  const [compactMode, setCompactMode] = useState(initialPreferences.compactMode);
-  const [rosterFilter, setRosterFilter] = useState(initialPreferences.rosterFilter);
-  const [layoutMode, setLayoutMode] = useState(initialPreferences.layoutMode);
-  const [bulkStatus, setBulkStatus] = useState('present');
-  const [quickQuery, setQuickQuery] = useState('');
-  const [quickStudentId, setQuickStudentId] = useState('');
-
-  useEffect(() => {
-    writeAttendancePreferences({ compactMode });
-  }, [compactMode]);
-
-  useEffect(() => {
-    writeAttendancePreferences({ rosterFilter });
-  }, [rosterFilter]);
-
-  useEffect(() => {
-    writeAttendancePreferences({ layoutMode });
-  }, [layoutMode]);
 
   useEffect(() => {
     const loadAnalytics = async () => {
@@ -797,7 +703,6 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
         setSelectedSession(null);
         setStudents([]);
         setDraftStatuses({});
-        setSavedSummary(EMPTY_SUMMARY);
         return;
       }
 
@@ -810,7 +715,6 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
 
         setSelectedSession(response.session || null);
         setStudents(nextStudents);
-        setSavedSummary(response.summary || EMPTY_SUMMARY);
         setDraftStatuses(
           Object.fromEntries(nextStudents.map((student) => [student.student_id, student.status || '']))
         );
@@ -819,7 +723,6 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
         setSelectedSession(null);
         setStudents([]);
         setDraftStatuses({});
-        setSavedSummary(EMPTY_SUMMARY);
       } finally {
         setLoadingRoster(false);
       }
@@ -828,25 +731,13 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
     loadRoster();
   }, [copy.teacher.failedLoadRoster, selectedDate, selectedSessionId]);
 
-  const filteredStudents = students.filter((student) => {
-    const matchesSearch = buildStudentSearchText(student).includes(search.trim().toLowerCase());
-    const currentStatus = draftStatuses[student.student_id] || 'unmarked';
-    const matchesFilter = rosterFilter === 'all' || currentStatus === rosterFilter;
-
-    return matchesSearch && matchesFilter;
-  });
+  const filteredStudents = students.filter((student) => (
+    buildStudentSearchText(student).includes(search.trim().toLowerCase())
+  ));
 
   const draftSummary = buildDraftSummary(students, draftStatuses);
-  const isAdmin = hasAdminAccess(user);
-  const hasRosterFilters = rosterFilter !== 'all' || search.trim() !== '';
-  const visibleCount = filteredStudents.length;
-  const quickMatches = quickQuery.trim()
-    ? students.filter((student) => buildStudentSearchText(student).includes(quickQuery.trim().toLowerCase())).slice(0, 6)
-    : [];
-  const activeQuickStudent = quickMatches.find((student) => String(student.student_id) === String(quickStudentId))
-    || quickMatches[0]
-    || null;
-  const activeQuickDraft = activeQuickStudent ? (draftStatuses[activeQuickStudent.student_id] || '') : '';
+  const hasRosterFilters = search.trim() !== '';
+  const hasUnsavedChanges = students.some((student) => (draftStatuses[student.student_id] || '') !== (student.status || ''));
   const handleAnalyticsRangeChange = (field, value) => {
     setAnalyticsRange((current) => {
       if (!value) {
@@ -874,29 +765,14 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
     }));
   };
 
-  const applyStatusToVisible = (status) => {
+  // One tap for the usual case: everyone not yet marked is present; exceptions are then changed by hand.
+  const markUnmarkedPresent = () => {
     setDraftStatuses((current) => ({
       ...current,
-      ...Object.fromEntries(filteredStudents.map((student) => [student.student_id, status]))
+      ...Object.fromEntries(students
+        .filter((student) => !current[student.student_id])
+        .map((student) => [student.student_id, 'present']))
     }));
-  };
-
-  const resetDraftToSaved = () => {
-    setDraftStatuses(
-      Object.fromEntries(students.map((student) => [student.student_id, student.status || '']))
-    );
-  };
-
-  const handleQuickMark = (status) => {
-    if (!activeQuickStudent) {
-      return;
-    }
-
-    setStudentDraftStatus(activeQuickStudent.student_id, status);
-    setError('');
-      setNotice(copy.teacher.savedStudent(activeQuickStudent.name, statusLabels[status]));
-    setQuickQuery('');
-    setQuickStudentId('');
   };
 
   const handleSave = async () => {
@@ -921,7 +797,6 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
       const nextStudents = response.students || [];
 
       setStudents(nextStudents);
-      setSavedSummary(response.summary || EMPTY_SUMMARY);
       setDraftStatuses(
         Object.fromEntries(nextStudents.map((student) => [student.student_id, student.status || '']))
       );
@@ -946,11 +821,6 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
       <div className="att-header">
         <div>
           <h2>{copy.teacher.title}</h2>
-          <p>
-            {isAdmin
-              ? copy.teacher.adminSubtitle
-              : copy.teacher.teacherSubtitle}
-          </p>
         </div>
         <div className="att-date-card">
           <label htmlFor="attendance-date">{copy.teacher.attendanceDate}</label>
@@ -1016,18 +886,17 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
                   >
                     <div className="att-session-main">
                       <strong>{session.course_name || session.subject}</strong>
-                      <span>{weekdayLabel(session.day, language)} | {session.time_slot}</span>
-                    </div>
-                    <div className="att-session-meta">
-                      <span>{session.group_name}</span>
-                      {session.subgroup_name ? <span>{session.subgroup_name}</span> : null}
-                      {session.room ? <span>{session.room}</span> : null}
+                      <span>
+                        {session.time_slot}
+                        {' · '}{session.group_name}
+                        {session.subgroup_name ? ` · ${session.subgroup_name}` : ''}
+                        {session.room ? ` · ${session.room}` : ''}
+                      </span>
                     </div>
                     <div className="att-session-footer">
                       <span className={`att-session-mark ${Number(session.marked_count) > 0 ? 'done' : ''}`}>
-                        {Number(session.marked_count) > 0 ? copy.teacher.hasRecords : copy.teacher.unmarked}
+                        {Number(session.marked_count) > 0 ? copy.teacher.marked(session.marked_count) : copy.teacher.unmarked}
                       </span>
-                      <small>{copy.teacher.marked(session.marked_count || 0)}</small>
                     </div>
                   </button>
                 );
@@ -1036,7 +905,7 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
           )}
         </section>
 
-        <section className={`att-panel att-roster-panel ${compactMode ? 'compact' : ''}`}>
+        <section className="att-panel att-roster-panel">
           {!selectedSessionId ? (
             <EmptyState
               eyebrow={copy.teacher.rosterEyebrow}
@@ -1069,178 +938,41 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
                 </div>
               </div>
 
-              <AttendanceSummary summary={draftSummary} labels={copy.summaryCards} />
-
-              <section className="att-quick-mark">
-                <div className="att-quick-mark-head">
-                  <div>
-                    <h4>{copy.teacher.quickTitle}</h4>
-                    <p>{copy.teacher.quickDescription}</p>
-                  </div>
-                  <span>{selectedSession?.group_name || copy.teacher.currentClass}</span>
+              <div className="att-progress" aria-live="polite">
+                <div className="att-progress-text">
+                  <strong>{copy.teacher.progress(draftSummary.marked, students.length)}</strong>
                 </div>
+                <div
+                  className="att-progress-bar"
+                  role="progressbar"
+                  aria-label={copy.teacher.progress(draftSummary.marked, students.length)}
+                  aria-valuemin={0}
+                  aria-valuemax={students.length}
+                  aria-valuenow={draftSummary.marked}
+                >
+                  <span style={{ width: `${students.length ? Math.round((draftSummary.marked / students.length) * 100) : 0}%` }} />
+                </div>
+              </div>
 
-                <label className="att-search att-quick-mark-search">
-                  <span>{copy.teacher.lookupStudent}</span>
+              <div className="att-toolbar-minimal">
+                <label className="att-minimal-search">
+                  <span className="sr-only">{copy.teacher.student}</span>
                   <input
                     type="search"
-                    value={quickQuery}
-                    onChange={(event) => {
-                      setQuickQuery(event.target.value);
-                      setQuickStudentId('');
-                    }}
-                    placeholder={copy.teacher.lookupPlaceholder}
-                    aria-label={copy.teacher.lookupAria}
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder={copy.teacher.searchPlaceholder}
+                    aria-label={copy.teacher.searchAria}
                   />
                 </label>
-
-                {quickQuery.trim() ? (
-                  <>
-                    <div className="att-quick-mark-list">
-                      {quickMatches.length > 0 ? (
-                        quickMatches.map((student) => {
-                          const isActive = activeQuickStudent && String(activeQuickStudent.student_id) === String(student.student_id);
-                          return (
-                            <button
-                              key={student.student_id}
-                              type="button"
-                              className={`att-quick-match ${isActive ? 'active' : ''}`}
-                              onClick={() => setQuickStudentId(student.student_id)}
-                            >
-                              <strong>{student.name}</strong>
-                              <span>
-                                {student.student_id}
-                                {student.subgroup_name ? ` | ${student.subgroup_name}` : ''}
-                              </span>
-                            </button>
-                          );
-                        })
-                      ) : (
-                        <div className="att-quick-empty">
-                          {copy.teacher.noQuickMatch}
-                        </div>
-                      )}
-                    </div>
-
-                    {activeQuickStudent ? (
-                      <div className="att-quick-mark-current">
-                        <div>
-                          <strong>{activeQuickStudent.name}</strong>
-                          <span>
-                            {activeQuickStudent.student_id}
-                            {activeQuickStudent.group_name ? ` | ${activeQuickStudent.group_name}` : ''}
-                            {activeQuickStudent.subgroup_name ? ` | ${activeQuickStudent.subgroup_name}` : ''}
-                          </span>
-                        </div>
-                        <div className="att-quick-mark-statuses">
-                          <span>{copy.teacher.saved}: <StatusBadge status={activeQuickStudent.status} labels={statusLabels} /></span>
-                          <span>{copy.teacher.draft}: <StatusBadge status={activeQuickDraft || 'unmarked'} labels={statusLabels} /></span>
-                        </div>
-                      </div>
-                    ) : null}
-                  </>
-                ) : (
-                  <div className="att-quick-empty">
-                    {copy.teacher.startTyping}
-                  </div>
-                )}
-
-                <div className="att-quick-mark-actions">
-                  {statusOptions.map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      className={`att-quick-mark-btn ${option.value}`}
-                      onClick={() => handleQuickMark(option.value)}
-                      disabled={!activeQuickStudent}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              </section>
-
-              <div className="att-toolbar">
-                <div className="att-toolbar-main">
-                  <label className="att-search">
-                    <span>{copy.teacher.student}</span>
-                    <input
-                      type="search"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                      placeholder={copy.teacher.searchPlaceholder}
-                      aria-label={copy.teacher.searchAria}
-                    />
-                  </label>
-
-                  <label className="att-filter">
-                    <span>{copy.teacher.rows}</span>
-                    <select value={rosterFilter} onChange={(event) => setRosterFilter(event.target.value)}>
-                      <option value="all">{copy.teacher.allRows}</option>
-                      <option value="unmarked">{copy.teacher.onlyPending}</option>
-                      {statusOptions.map((option) => (
-                        <option key={option.value} value={option.value}>{option.label}</option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-
-                <div className="att-toolbar-secondary">
-                  <div className="att-bulk-actions">
-                    <label className="att-filter att-filter-compact">
-                      <span>{copy.teacher.visibleAction}</span>
-                      <select value={bulkStatus} onChange={(event) => setBulkStatus(event.target.value)}>
-                        {statusOptions.map((option) => (
-                          <option key={option.value} value={option.value}>{option.label}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => applyStatusToVisible(bulkStatus)}
-                      disabled={visibleCount === 0}
-                    >
-                      {copy.teacher.applyVisible}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => applyStatusToVisible('')}
-                      disabled={visibleCount === 0}
-                    >
-                      {copy.teacher.clearVisible}
-                    </button>
-                    <span className="att-toolbar-note">
-                      {visibleCount === 0
-                        ? copy.teacher.noVisibleStudents
-                        : copy.teacher.visibleStudents(visibleCount)}
-                    </span>
-                  </div>
-
-                  <div className="att-quick-actions">
-                    <button type="button" onClick={() => setCompactMode((value) => !value)}>
-                      {compactMode ? copy.teacher.comfortView : copy.teacher.compactView}
-                    </button>
-                    <div className="att-layout-switch" role="group" aria-label="Attendance layout">
-                      <button
-                        type="button"
-                        className={layoutMode === 'cards' ? 'active' : ''}
-                        aria-pressed={layoutMode === 'cards'}
-                        onClick={() => setLayoutMode('cards')}
-                      >
-                        {copy.teacher.cards}
-                      </button>
-                      <button
-                        type="button"
-                        className={layoutMode === 'table' ? 'active' : ''}
-                        aria-pressed={layoutMode === 'table'}
-                        onClick={() => setLayoutMode('table')}
-                      >
-                        {copy.teacher.table}
-                      </button>
-                    </div>
-                    <button type="button" onClick={resetDraftToSaved}>{copy.teacher.reset}</button>
-                  </div>
-                </div>
+                <button
+                  type="button"
+                  className="att-all-present"
+                  onClick={markUnmarkedPresent}
+                  disabled={students.length === 0 || draftSummary.marked === students.length}
+                >
+                  {copy.teacher.markAllPresent}
+                </button>
               </div>
 
               {filteredStudents.length === 0 ? (
@@ -1249,103 +981,45 @@ function TeacherAttendance({ user, language = 'English', locale = 'en-GB' }) {
                   title={copy.teacher.emptyFilterTitle}
                   description={hasRosterFilters ? copy.teacher.emptyFilterDescription : copy.teacher.emptyRosterDescription}
                   actionLabel={hasRosterFilters ? copy.teacher.clearFilters : ''}
-                  onAction={() => {
-                    setSearch('');
-                    setRosterFilter('all');
-                  }}
+                  onAction={() => setSearch('')}
                   compact
                   className="att-inline-empty"
                 />
               ) : (
-                <div className="att-roster-scroll">
-                  <div className="att-roster-meta">
-                    <span>{copy.teacher.showingStudents(filteredStudents.length, students.length)}</span>
-                    <span>{layoutMode === 'table' ? copy.teacher.tableHint : copy.teacher.rosterHint}</span>
-                  </div>
-                  {layoutMode === 'table' ? (
-                    <div className="att-roster-table-shell">
-                      <table className="att-roster-table">
-                        <caption className="sr-only">Attendance roster table</caption>
-                        <thead>
-                          <tr>
-                            <th scope="col">{copy.teacher.student}</th>
-                            <th scope="col">{copy.teacher.saved}</th>
-                            <th scope="col">{copy.teacher.draft}</th>
-                            <th scope="col">{copy.teacher.quickSet}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {filteredStudents.map((student) => {
-                            const draftValue = draftStatuses[student.student_id] || '';
-
-                            return (
-                              <tr key={student.student_id}>
-                                <td>
-                                  <div className="att-table-student">
-                                    <strong>{student.name}</strong>
-                                    <span>
-                                      {student.student_id}
-                                      {student.group_name ? ` | ${student.group_name}` : ''}
-                                      {student.subgroup_name ? ` | ${student.subgroup_name}` : ''}
-                                    </span>
-                                  </div>
-                                </td>
-                                <td><StatusBadge status={student.status} labels={statusLabels} /></td>
-                                <td><StatusBadge status={draftValue || 'unmarked'} labels={statusLabels} /></td>
-                                <td>
-                                  <AttendanceQuickStatusButtons
-                                    compact
-                                    value={draftValue}
-                                    onChange={(status) => setStudentDraftStatus(student.student_id, status)}
-                                    statusOptions={statusOptions}
-                                    clearLabel={copy.clear}
-                                    clearTitle={copy.clearDraftStatus}
-                                  />
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <div className="att-roster-list">
-                      {filteredStudents.map((student) => (
-                        <article key={student.student_id} className="att-student-row">
-                          <div className="att-student-info">
-                            <strong>{student.name}</strong>
-                            <span>
-                              {student.student_id}
-                              {student.group_name ? ` | ${student.group_name}` : ''}
-                              {student.subgroup_name ? ` | ${student.subgroup_name}` : ''}
-                            </span>
-                          </div>
-
-                          <div className="att-student-current">
-                            <small>{copy.teacher.saved}</small>
-                            <StatusBadge status={student.status} labels={statusLabels} />
-                          </div>
-
-                          <div className="att-status-select">
-                            <span>{copy.teacher.setStatus}</span>
-                            <AttendanceQuickStatusButtons
-                              value={draftStatuses[student.student_id] || ''}
-                              onChange={(status) => setStudentDraftStatus(student.student_id, status)}
-                              statusOptions={statusOptions}
-                              clearLabel={copy.clear}
-                              clearTitle={copy.clearDraftStatus}
-                            />
-                          </div>
-                        </article>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <ul className="att-roster-list att-roster-minimal">
+                  {filteredStudents.map((student) => {
+                    const value = draftStatuses[student.student_id] || '';
+                    return (
+                      <li key={student.student_id} className="att-student-row">
+                        <div className="att-student-info">
+                          <strong>{student.name}</strong>
+                          <span>
+                            {student.student_id}
+                            {student.subgroup_name ? ` · ${student.subgroup_name}` : ''}
+                          </span>
+                        </div>
+                        <div className="att-status-segment" role="group" aria-label={copy.teacher.statusFor(student.name)}>
+                          {statusOptions.map((option) => (
+                            <button
+                              key={option.value}
+                              type="button"
+                              className={`att-status-option ${option.value} ${value === option.value ? 'active' : ''}`}
+                              aria-pressed={value === option.value}
+                              onClick={() => setStudentDraftStatus(student.student_id, value === option.value ? '' : option.value)}
+                            >
+                              {option.label}
+                            </button>
+                          ))}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
 
               <div className="att-actions att-actions-sticky">
                 <div className="att-save-hint">
-                  {copy.teacher.saveHint(savedSummary.marked, savedSummary.total, filteredStudents.length)}
+                  {hasUnsavedChanges ? copy.teacher.unsavedChanges : copy.teacher.allSaved}
                 </div>
                 <button
                   type="button"

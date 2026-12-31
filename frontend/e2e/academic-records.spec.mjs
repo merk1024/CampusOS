@@ -51,3 +51,23 @@ test('teacher grade editor remains visible and attendance analytics is optional'
   await expect(analytics).toHaveAttribute('open', '');
   await expect(page.locator('#attendance-date')).toBeVisible();
 });
+
+test('teacher marks the rest present, changes one student and saves in a few taps', async ({ page }) => {
+  await login(page, 'teacher@alatoo.edu.kg');
+  await page.goto('/attendance');
+  const roster = page.locator('.att-roster-minimal');
+  await expect(roster).toBeVisible();
+
+  await page.getByRole('button', { name: 'Mark the rest present' }).click();
+  const firstRow = roster.locator('li').first();
+  const absent = firstRow.getByRole('button', { name: 'Absent' });
+  await absent.click();
+  await expect(absent).toHaveAttribute('aria-pressed', 'true');
+  await expect(firstRow.getByRole('button', { name: 'Present' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.att-save-hint')).toHaveText(/unsaved changes/i);
+
+  await page.getByRole('button', { name: 'Save attendance' }).click();
+  await expect(page.locator('.att-save-hint')).toHaveText(/all changes saved/i);
+  await page.reload();
+  await expect(page.locator('.att-roster-minimal li').first().getByRole('button', { name: 'Absent' })).toHaveAttribute('aria-pressed', 'true');
+});
