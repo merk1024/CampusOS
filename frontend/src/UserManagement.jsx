@@ -43,6 +43,8 @@ const USER_MANAGEMENT_COPY = {
     title: 'User Management',
     subtitle: 'Create student and teacher accounts. Only super admins can create admins.',
     createUser: 'Create New User',
+    importCsv: 'Import CSV',
+    closeImport: 'Close',
     loadErrorTitle: 'Could not load the user directory',
     totalAccounts: 'Total accounts',
     students: 'Students',
@@ -116,6 +118,8 @@ const USER_MANAGEMENT_COPY = {
     title: 'Колдонуучуларды башкаруу',
     subtitle: 'Студент жана окутуучу аккаунттарын түзүңүз. Админдерди башкы админдер гана түзө алат.',
     createUser: 'Жаңы колдонуучу түзүү',
+    importCsv: 'CSV импорттоо',
+    closeImport: 'Жабуу',
     loadErrorTitle: 'Колдонуучулар каталогу жүктөлгөн жок',
     totalAccounts: 'Жалпы аккаунттар',
     students: 'Студенттер',
@@ -195,6 +199,7 @@ function UserManagement({ user, language = 'English' }) {
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
+  const [showBulkImport, setShowBulkImport] = useState(false);
   const [bulkCsvText, setBulkCsvText] = useState('');
   const [bulkPreview, setBulkPreview] = useState(null);
   const [bulkPreviewText, setBulkPreviewText] = useState('');
@@ -356,14 +361,12 @@ function UserManagement({ user, language = 'English' }) {
     return matchesRole && haystack.includes(searchTerm.toLowerCase());
   });
 
-  const counts = {
-    total: users.length,
-    active: users.filter((item) => item.is_active).length,
-    inactive: users.filter((item) => !item.is_active).length,
-    students: users.filter((item) => getRoleKey(item) === 'student').length,
-    teachers: users.filter((item) => getRoleKey(item) === 'teacher').length,
-    admins: users.filter((item) => item.role === 'admin' && getRoleKey(item) !== 'superadmin').length,
-    superAdmins: users.filter((item) => getRoleKey(item) === 'superadmin').length
+  const roleCounts = {
+    all: users.length,
+    student: users.filter((item) => getRoleKey(item) === 'student').length,
+    teacher: users.filter((item) => getRoleKey(item) === 'teacher').length,
+    admin: users.filter((item) => getRoleKey(item) === 'admin').length,
+    superadmin: users.filter((item) => getRoleKey(item) === 'superadmin').length
   };
   const hasActiveFilters = roleFilter !== 'all' || searchTerm.trim() !== '';
   const canApplyBulkImport = (
@@ -387,207 +390,190 @@ function UserManagement({ user, language = 'English' }) {
   return (
     <div className="page">
       <div className="page-header">
-        <div>
-          <h1>{copy.title}</h1>
-          <p>{copy.subtitle}</p>
+        <h1>{copy.title}</h1>
+        <div className="page-header-actions">
+          <button
+            type="button"
+            className="btn-secondary"
+            aria-expanded={showBulkImport}
+            onClick={() => setShowBulkImport((value) => !value)}
+          >
+            {copy.importCsv}
+          </button>
+          <button className="btn-primary" onClick={() => setShowCreateForm(true)}>
+            {copy.createUser}
+          </button>
         </div>
-        <button className="btn-primary" onClick={() => setShowCreateForm(true)}>
-          {copy.createUser}
-        </button>
       </div>
 
       <StatusBanner tone="error" title={copy.loadErrorTitle} message={error} />
 
-      <div className="management-summary-grid">
-        <div className="management-summary-card">
-          <span className="management-summary-label">{copy.totalAccounts}</span>
-          <strong>{counts.total}</strong>
-        </div>
-        <div className="management-summary-card">
-          <span className="management-summary-label">{copy.students}</span>
-          <strong>{counts.students}</strong>
-        </div>
-        <div className="management-summary-card">
-          <span className="management-summary-label">{copy.active}</span>
-          <strong>{counts.active}</strong>
-        </div>
-        <div className="management-summary-card">
-          <span className="management-summary-label">{copy.inactive}</span>
-          <strong>{counts.inactive}</strong>
-        </div>
-        <div className="management-summary-card">
-          <span className="management-summary-label">{copy.teachers}</span>
-          <strong>{counts.teachers}</strong>
-        </div>
-        <div className="management-summary-card">
-          <span className="management-summary-label">{copy.admins}</span>
-          <strong>{counts.admins}</strong>
-        </div>
-        <div className="management-summary-card">
-          <span className="management-summary-label">{copy.superAdmins}</span>
-          <strong>{counts.superAdmins}</strong>
-        </div>
-      </div>
-
-      <div className="exam-form-card bulk-import-card">
-        <div className="exam-form-header">
-          <div>
-            <h3>{copy.bulkTitle}</h3>
-            <p>{copy.bulkSubtitle}</p>
-          </div>
-        </div>
-
-        <StatusBanner tone="error" title={copy.bulkFailed} message={bulkError} />
-        <StatusBanner tone="success" title={copy.bulkReady} message={bulkNotice} />
-
-        <div className="bulk-import-note">
-          <strong>{copy.supportedColumns}</strong>
-          <span>
-            {pick(language,
-              'name, email, role, optional password, plus student fields like student_id, group_name and subgroup_name. If password is empty, CampusOS will generate a temporary one and show it once after apply.',
-              'name, email, role, кошумча password, ошондой эле студент үчүн student_id, group_name жана subgroup_name. password бош болсо, CampusOS убактылуу сырсөз түзүп, бир жолу гана көрсөтөт.')}
-          </span>
-          <span>{copy.passwordPolicy}</span>
-          <span>{copy.adminCreationRestricted}</span>
-        </div>
-
-        <label className="bulk-import-field">
-          <span className="exam-form-label">{copy.csvContent}</span>
-          <textarea
-            className="bulk-import-textarea"
-            value={bulkCsvText}
-            onChange={(event) => {
-              setBulkCsvText(event.target.value);
-              setBulkPreview(null);
-              setBulkPreviewText('');
-              setBulkCredentials([]);
-              setBulkError('');
-              setBulkNotice('');
-            }}
-            rows="8"
-            placeholder={copy.pastePlaceholder}
-          />
-        </label>
-
-        <div className="portal-actions bulk-import-actions">
-          <button type="button" className="btn-secondary" onClick={handleInsertBulkTemplate}>
-            {copy.loadTemplate}
-          </button>
-          <button type="button" className="btn-secondary" onClick={handleClearBulkImport}>
-            {copy.clear}
-          </button>
-          <button type="button" className="btn-secondary" onClick={handlePreviewBulkImport} disabled={bulkLoading || !bulkCsvText.trim()}>
-            {bulkLoading ? copy.preparing : copy.previewImport}
-          </button>
-          <button type="button" className="btn-primary" onClick={handleApplyBulkImport} disabled={!canApplyBulkImport}>
-            {copy.applyBulk}
-          </button>
-        </div>
-      </div>
-
-      {bulkPreview && (
+      {(showBulkImport || bulkCredentials.length > 0) && (
         <>
-          <div className="management-summary-grid bulk-preview-summary">
-            <div className="management-summary-card">
-              <span className="management-summary-label">{copy.rowsParsed}</span>
-              <strong>{bulkPreview.summary.total}</strong>
+        <div className="exam-form-card bulk-import-card">
+          <div className="exam-form-header">
+            <div>
+              <h3>{copy.bulkTitle}</h3>
+              <p>{copy.bulkSubtitle}</p>
             </div>
-            <div className="management-summary-card">
-              <span className="management-summary-label">{copy.readyToCreate}</span>
-              <strong>{bulkPreview.summary.create}</strong>
-            </div>
-            <div className="management-summary-card">
-              <span className="management-summary-label">{copy.willBeSkipped}</span>
-              <strong>{bulkPreview.summary.skip}</strong>
-            </div>
-            <div className="management-summary-card">
-              <span className="management-summary-label">{copy.errors}</span>
-              <strong>{bulkPreview.summary.error}</strong>
-            </div>
-            <div className="management-summary-card">
-              <span className="management-summary-label">{copy.generatedPasswords}</span>
-              <strong>{bulkPreview.summary.generatedPasswords}</strong>
-            </div>
+            <button type="button" className="btn-secondary btn-sm" onClick={() => setShowBulkImport(false)}>
+              {copy.closeImport}
+            </button>
           </div>
 
+          <StatusBanner tone="error" title={copy.bulkFailed} message={bulkError} />
+          <StatusBanner tone="success" title={copy.bulkReady} message={bulkNotice} />
+
+          <div className="bulk-import-note">
+            <strong>{copy.supportedColumns}</strong>
+            <span>
+              {pick(language,
+                'name, email, role, optional password, plus student fields like student_id, group_name and subgroup_name. If password is empty, CampusOS will generate a temporary one and show it once after apply.',
+                'name, email, role, кошумча password, ошондой эле студент үчүн student_id, group_name жана subgroup_name. password бош болсо, CampusOS убактылуу сырсөз түзүп, бир жолу гана көрсөтөт.')}
+            </span>
+            <span>{copy.passwordPolicy}</span>
+            <span>{copy.adminCreationRestricted}</span>
+          </div>
+
+          <label className="bulk-import-field">
+            <span className="exam-form-label">{copy.csvContent}</span>
+            <textarea
+              className="bulk-import-textarea"
+              value={bulkCsvText}
+              onChange={(event) => {
+                setBulkCsvText(event.target.value);
+                setBulkPreview(null);
+                setBulkPreviewText('');
+                setBulkCredentials([]);
+                setBulkError('');
+                setBulkNotice('');
+              }}
+              rows="8"
+              placeholder={copy.pastePlaceholder}
+            />
+          </label>
+
+          <div className="portal-actions bulk-import-actions">
+            <button type="button" className="btn-secondary" onClick={handleInsertBulkTemplate}>
+              {copy.loadTemplate}
+            </button>
+            <button type="button" className="btn-secondary" onClick={handleClearBulkImport}>
+              {copy.clear}
+            </button>
+            <button type="button" className="btn-secondary" onClick={handlePreviewBulkImport} disabled={bulkLoading || !bulkCsvText.trim()}>
+              {bulkLoading ? copy.preparing : copy.previewImport}
+            </button>
+            <button type="button" className="btn-primary" onClick={handleApplyBulkImport} disabled={!canApplyBulkImport}>
+              {copy.applyBulk}
+            </button>
+          </div>
+        </div>
+
+        {bulkPreview && (
+          <>
+            <div className="management-summary-grid bulk-preview-summary">
+              <div className="management-summary-card">
+                <span className="management-summary-label">{copy.rowsParsed}</span>
+                <strong>{bulkPreview.summary.total}</strong>
+              </div>
+              <div className="management-summary-card">
+                <span className="management-summary-label">{copy.readyToCreate}</span>
+                <strong>{bulkPreview.summary.create}</strong>
+              </div>
+              <div className="management-summary-card">
+                <span className="management-summary-label">{copy.willBeSkipped}</span>
+                <strong>{bulkPreview.summary.skip}</strong>
+              </div>
+              <div className="management-summary-card">
+                <span className="management-summary-label">{copy.errors}</span>
+                <strong>{bulkPreview.summary.error}</strong>
+              </div>
+              <div className="management-summary-card">
+                <span className="management-summary-label">{copy.generatedPasswords}</span>
+                <strong>{bulkPreview.summary.generatedPasswords}</strong>
+              </div>
+            </div>
+
+            <div className="data-table-card users-table">
+              <div className="data-table-header">
+                <div>
+                  <h3>{copy.bulkPreviewTitle}</h3>
+                  <p className="data-table-meta">{copy.bulkPreviewMeta}</p>
+                </div>
+              </div>
+              <div className="data-table-scroll">
+                <table className="data-table">
+                  <caption className="sr-only">Bulk import preview rows for user creation</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{tr(language, 'Сап', 'Row')}</th>
+                      <th scope="col">{tr(language, 'Аракет', 'Action')}</th>
+                      <th scope="col">{tr(language, 'Аты', 'Name')}</th>
+                      <th scope="col">{tr(language, 'Email', 'Email')}</th>
+                      <th scope="col">{tr(language, 'Ролу', 'Role')}</th>
+                      <th scope="col">{tr(language, 'Студенттин ID', 'Student ID')}</th>
+                      <th scope="col">{tr(language, 'Топ', 'Group')}</th>
+                      <th scope="col">{tr(language, 'Эскертүү', 'Note')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {bulkPreview.rows.map((row) => (
+                      <tr key={`${row.rowNumber}-${row.email}-${row.name}`}>
+                        <td>{row.rowNumber}</td>
+                        <td>
+                          <span className={`bulk-preview-action ${row.action}`}>{row.action}</span>
+                        </td>
+                        <td>{row.name}</td>
+                        <td>{row.email}</td>
+                        <td>{row.role}</td>
+                        <td>{row.student_id || '-'}</td>
+                        <td>{row.group_name || '-'}</td>
+                        <td>{row.note}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        )}
+
+        {bulkCredentials.length > 0 && (
           <div className="data-table-card users-table">
             <div className="data-table-header">
               <div>
-                <h3>{copy.bulkPreviewTitle}</h3>
-                <p className="data-table-meta">{copy.bulkPreviewMeta}</p>
+                <h3>{copy.tempPasswordsTitle}</h3>
+                <p className="data-table-meta">{copy.tempPasswordsMeta}</p>
               </div>
             </div>
             <div className="data-table-scroll">
               <table className="data-table">
-                <caption className="sr-only">Bulk import preview rows for user creation</caption>
+                <caption className="sr-only">Generated temporary passwords after bulk user creation</caption>
                 <thead>
                   <tr>
-                    <th scope="col">{tr(language, 'Сап', 'Row')}</th>
-                    <th scope="col">{tr(language, 'Аракет', 'Action')}</th>
                     <th scope="col">{tr(language, 'Аты', 'Name')}</th>
                     <th scope="col">{tr(language, 'Email', 'Email')}</th>
                     <th scope="col">{tr(language, 'Ролу', 'Role')}</th>
                     <th scope="col">{tr(language, 'Студенттин ID', 'Student ID')}</th>
-                    <th scope="col">{tr(language, 'Топ', 'Group')}</th>
-                    <th scope="col">{tr(language, 'Эскертүү', 'Note')}</th>
+                    <th scope="col">{tr(language, 'Убактылуу сырсөз', 'Temporary password')}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {bulkPreview.rows.map((row) => (
-                    <tr key={`${row.rowNumber}-${row.email}-${row.name}`}>
-                      <td>{row.rowNumber}</td>
-                      <td>
-                        <span className={`bulk-preview-action ${row.action}`}>{row.action}</span>
-                      </td>
-                      <td>{row.name}</td>
-                      <td>{row.email}</td>
-                      <td>{row.role}</td>
-                      <td>{row.student_id || '-'}</td>
-                      <td>{row.group_name || '-'}</td>
-                      <td>{row.note}</td>
+                  {bulkCredentials.map((credential) => (
+                    <tr key={`${credential.id}-${credential.email}`}>
+                      <td>{credential.name}</td>
+                      <td>{credential.email}</td>
+                      <td>{credential.role}</td>
+                      <td>{credential.student_id || '-'}</td>
+                      <td className="bulk-password-cell">{credential.password}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           </div>
+        )}
         </>
-      )}
-
-      {bulkCredentials.length > 0 && (
-        <div className="data-table-card users-table">
-          <div className="data-table-header">
-            <div>
-              <h3>{copy.tempPasswordsTitle}</h3>
-              <p className="data-table-meta">{copy.tempPasswordsMeta}</p>
-            </div>
-          </div>
-          <div className="data-table-scroll">
-            <table className="data-table">
-              <caption className="sr-only">Generated temporary passwords after bulk user creation</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{tr(language, 'Аты', 'Name')}</th>
-                  <th scope="col">{tr(language, 'Email', 'Email')}</th>
-                  <th scope="col">{tr(language, 'Ролу', 'Role')}</th>
-                  <th scope="col">{tr(language, 'Студенттин ID', 'Student ID')}</th>
-                  <th scope="col">{tr(language, 'Убактылуу сырсөз', 'Temporary password')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {bulkCredentials.map((credential) => (
-                  <tr key={`${credential.id}-${credential.email}`}>
-                    <td>{credential.name}</td>
-                    <td>{credential.email}</td>
-                    <td>{credential.role}</td>
-                    <td>{credential.student_id || '-'}</td>
-                    <td className="bulk-password-cell">{credential.password}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
       )}
 
       <div className="management-toolbar">
@@ -608,13 +594,8 @@ function UserManagement({ user, language = 'English' }) {
               className={`management-filter-chip ${roleFilter === role ? 'active' : ''}`}
               onClick={() => setRoleFilter(role)}
             >
-              {role === 'all'
-                ? copy.allRoles
-                : role === 'superadmin'
-                  ? copy.superAdmin
-                  : pick(language,
-                    role,
-                    role === 'student' ? 'Студент' : role === 'teacher' ? 'Окутуучу' : 'Админ')}
+              {{ all: copy.allRoles, student: copy.students, teacher: copy.teachers, admin: copy.admins, superadmin: copy.superAdmins }[role]}
+              <span className="management-filter-count">{roleCounts[role]}</span>
             </button>
           ))}
         </div>
@@ -772,31 +753,26 @@ function UserManagement({ user, language = 'English' }) {
                   <th scope="col">{tr(language, 'Аты', 'Name')}</th>
                   <th scope="col">{tr(language, 'Email', 'Email')}</th>
                   <th scope="col">{tr(language, 'Ролу', 'Role')}</th>
-                  <th scope="col">{tr(language, 'Статус', 'Status')}</th>
                   <th scope="col">{tr(language, 'Студенттин ID', 'Student ID')}</th>
                   <th scope="col">{tr(language, 'Топ', 'Group')}</th>
-                  <th scope="col">{tr(language, 'Подтоп', 'Subgroup')}</th>
-                  <th scope="col">{tr(language, 'Факультет', 'Faculty')}</th>
-                  <th scope="col">{tr(language, 'Аракеттер', 'Actions')}</th>
+                  <th scope="col"><span className="sr-only">{tr(language, 'Аракеттер', 'Actions')}</span></th>
                 </tr>
               </thead>
               <tbody>
                 {filteredUsers.map((item) => (
                   <tr key={item.id}>
-                    <td>{item.name}</td>
+                    <td>
+                      {item.name}
+                      {!item.is_active && (
+                        <span className="account-status-badge inactive user-inactive-tag">{copy.inactiveLabel}</span>
+                      )}
+                    </td>
                     <td>{item.email}</td>
                     <td>
                       <span className={`role-badge role-${getRoleKey(item)}`}>{getRoleLabel(item)}</span>
                     </td>
-                    <td>
-                      <span className={`account-status-badge ${item.is_active ? 'active' : 'inactive'}`}>
-                        {item.is_active ? copy.activeLabel : copy.inactiveLabel}
-                      </span>
-                    </td>
-                    <td>{item.student_id || '-'}</td>
-                    <td>{item.group_name || '-'}</td>
-                    <td>{item.subgroup_name || '-'}</td>
-                    <td>{item.faculty || '-'}</td>
+                    <td>{item.student_id || '—'}</td>
+                    <td className="nowrap-cell">{[item.group_name, item.subgroup_name].filter(Boolean).join(' · ') || '—'}</td>
                     <td>
                       <div className="user-actions">
                         {canCreateAdmin && item.role === 'admin' && !isSuperadmin(item) && <button type="button" className="btn-secondary btn-sm" onClick={() => setMfaResetTarget(item)}>{tr(language, 'MFA калыбына келтирүү', 'Reset MFA')}</button>}

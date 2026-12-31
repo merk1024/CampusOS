@@ -1099,22 +1099,22 @@ function StudentAttendance({ user, language = 'English', locale = 'en-GB' }) {
   return (
     <div className="att-shell">
       <div className="att-header">
-        <div>
-          <h2>{copy.studentView.myTitle}</h2>
-          <p>{copy.studentView.mySubtitle}</p>
-        </div>
-        <div className="att-rate-card">
+        <h2>{copy.studentView.myTitle}</h2>
+      </div>
+
+      <div className="att-student-overview">
+        <div className="att-student-rate">
           <strong>{stats.attendanceRate}%</strong>
           <span>{copy.studentView.attendanceRate}</span>
         </div>
-      </div>
-
-      <div className="att-summary-grid">
-        <div className="att-summary-card"><strong>{stats.total}</strong><span>{copy.studentView.totalRecords}</span></div>
-        <div className="att-summary-card"><strong>{stats.present}</strong><span>{statusLabels.present}</span></div>
-        <div className="att-summary-card"><strong>{stats.late}</strong><span>{statusLabels.late}</span></div>
-        <div className="att-summary-card"><strong>{stats.excused}</strong><span>{statusLabels.excused}</span></div>
-        <div className="att-summary-card"><strong>{stats.absent}</strong><span>{statusLabels.absent}</span></div>
+        <p className="att-student-counts">
+          {[
+            [stats.present, statusLabels.present],
+            [stats.late, statusLabels.late],
+            [stats.excused, statusLabels.excused],
+            [stats.absent, statusLabels.absent]
+          ].filter(([count]) => count > 0).map(([count, label]) => `${label}: ${count}`).join(' · ') || copy.studentView.emptyTitle}
+        </p>
       </div>
 
       <section className="att-panel">
@@ -1146,13 +1146,8 @@ function StudentAttendance({ user, language = 'English', locale = 'en-GB' }) {
                   <strong>{item.course_name || item.subject || copy.studentView.classSession}</strong>
                   <span>
                     {formatDate(item.date, locale, copy.noDate)}
-                    {item.day ? ` | ${weekdayLabel(item.day, language)}` : ''}
-                    {item.time_slot ? ` | ${item.time_slot}` : ''}
+                    {item.time_slot ? ` · ${item.time_slot}` : ''}
                   </span>
-                </div>
-                <div className="att-history-meta">
-                  {item.room ? <span>{item.room}</span> : <span>{copy.studentView.noRoom}</span>}
-                  {item.marked_by_name ? <span>{copy.studentView.markedBy(item.marked_by_name)}</span> : null}
                 </div>
                 <StatusBadge status={item.status} labels={statusLabels} />
               </article>

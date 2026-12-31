@@ -2041,3 +2041,29 @@ button.schedule-mobile-strip {
   font-size: 0.9rem;
 }
 
+
+/* Minimal user directory: actions side by side, counts inside the role filters. */
+.page-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.management-filter-count {
+  margin-left: 0.4rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.management-filter-chip.active .management-filter-count {
+  opacity: 1;
+}
+
+.users-table .nowrap-cell,
+.users-table .user-actions button {
+  white-space: nowrap;
+}
+
+.user-inactive-tag {
+  margin-left: 0.5rem;
+}

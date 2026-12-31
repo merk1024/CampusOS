@@ -1364,3 +1364,41 @@
     padding: 0.8rem;
   }
 }
+
+/* Student view: one rate, one line of counts, then the history. */
+.att-student-overview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.att-student-rate {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.att-student-rate strong {
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--text);
+}
+
+.att-student-rate span,
+.att-student-counts {
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.att-history-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.att-history-card > .att-status-badge {
+  align-self: center;
+  justify-self: end;
+  height: auto;
+  white-space: nowrap;
+}
