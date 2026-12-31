@@ -384,7 +384,6 @@ function Profile({ onUserChange, language = 'English', locale = 'en-GB' }) {
       <div className="page-header">
         <div>
           <h1>{copy.pageTitle}</h1>
-          <p>{copy.pageSubtitle}</p>
         </div>
         {!editing && (
           <button className="btn-primary" onClick={() => setEditing(true)}>

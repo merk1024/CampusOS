@@ -61,8 +61,7 @@ export default function StudentHome({ user, onNavigate, language = 'English', lo
   return (
     <div className="study-home">
       <header className="study-home-heading">
-        <div><p className="study-home-eyebrow">{copy.welcome}</p>
-          <h1>{copy.hello}, {user.name?.trim().split(/\s+/)[0] || user.student_id || user.email}</h1></div>
+        <div><h1>{copy.hello}, {user.name?.trim().split(/\s+/)[0] || user.student_id || user.email}</h1></div>
         <time dateTime={now.toISOString()}>{formatDate(now)}</time>
       </header>
 

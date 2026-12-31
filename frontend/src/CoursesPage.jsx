@@ -1810,9 +1810,6 @@ export default function CoursesPage({ user, language = 'English', courseId, onNa
       <div className="lms-header">
         <div>
           <h2 className="lms-title">{mainCopy.title}</h2>
-          <p className="lms-sub">
-            {isStudent ? mainCopy.studentSubtitle : mainCopy.manageSubtitle}
-          </p>
         </div>
 
         {canManage && (

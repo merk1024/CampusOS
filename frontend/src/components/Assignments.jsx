@@ -465,7 +465,6 @@ function Assignments({ user, language = 'English', locale = 'en-GB', courseId, o
       <div className="page-header">
         <div>
           <h1>{copy.pageTitle}</h1>
-          <p>{canManage ? copy.managerSubtitle : copy.studentSubtitle}</p>
         </div>
         {canManage && (
           <button

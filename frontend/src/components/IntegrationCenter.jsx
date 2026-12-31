@@ -332,7 +332,6 @@ export default function IntegrationCenter({ language = 'English' }) {
         <div>
           <span className="integration-eyebrow">{copy.eyebrow}</span>
           <h1>{copy.title}</h1>
-          <p>{copy.intro}</p>
         </div>
       </div>
 

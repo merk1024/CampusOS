@@ -40,7 +40,7 @@ export default function SecurityCenter({ user, language = 'English', locale = 'e
   };
   const entries = result?.entries || [];
   return <section className="security-center">
-    <header className="page-header"><h1>{copy.title}</h1><p>{copy.subtitle}</p></header>
+    <header className="page-header"><h1>{copy.title}</h1></header>
     <AuditIntegrityPanel language={language} locale={locale} />
     <SecurityAlerts result={result} loading={loading} language={language} locale={locale} onRefresh={() => load(filters, offset)} />
     <form className="portal-section-card security-filters" onSubmit={event => {

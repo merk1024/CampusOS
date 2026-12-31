@@ -462,7 +462,6 @@ function Grades({ user, language = 'English', locale = 'en-GB' }) {
       <div className="page-header">
         <div>
           <h1>{copy.pageTitle}</h1>
-          <p>{canManage && !isStudent ? copy.managerSubtitle : copy.studentSubtitle}</p>
         </div>
       </div>
 

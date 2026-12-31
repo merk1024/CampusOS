@@ -60,7 +60,6 @@ function Settings({
       <div className="page-header">
         <div>
           <h1>{copy.title}</h1>
-          <p>{copy.subtitle}</p>
         </div>
       </div>
 

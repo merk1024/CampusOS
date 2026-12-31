@@ -1120,11 +1120,9 @@ function Schedule({ language = 'English', onNavigate }) {
       <div className="page-header">
         <div>
           <h1>{copy.pageTitle}</h1>
-          <p>
-            {isStudent
-              ? copy.personalIntro(studentGroup, studentSubgroup)
-              : (tr(language, 'Топтор, подтоптор жана жеке студенттер үчүн курс жадыбалдарын башкарыңыз.', 'Manage course schedules for groups, subgroups, and individual students.'))}
-          </p>
+          {isStudent && studentGroup ? (
+            <p>{[studentGroup, studentSubgroup].filter(Boolean).join(' · ')}</p>
+          ) : null}
         </div>
         {canEdit && <div className="page-actions"><p className="edit-hint">{copy.adminHint}</p></div>}
       </div>

@@ -465,7 +465,6 @@ function Messages({ user, onUnreadCountChange, locale = 'en-GB', language = 'Eng
       <div className="page-header">
         <div>
           <h1>{copy.title}</h1>
-          <p>{tr(language, 'Даректүү билдирүүлөр, inbox эскертүүлөрү жана операциялык жаңыртуулар бир жерде.', 'Targeted announcements, inbox alerts, and operational updates in one place.')}</p>
         </div>
         <div className="portal-actions">
           {refreshing && <span className="management-summary-label">{copy.refreshing}</span>}

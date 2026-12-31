@@ -374,7 +374,6 @@ function Exams({ user, language = 'English', locale = 'en-GB' }) {
       <div className="page-header">
         <div>
           <h1>{copy.pageTitle}</h1>
-          <p>{canManage ? copy.managerSubtitle : copy.studentSubtitle}</p>
         </div>
         {canManage && (
           <button className="btn-primary" onClick={() => (showForm ? resetForm() : openCreateForm())}>
