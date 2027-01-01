@@ -220,7 +220,7 @@ function Header({
         )}
 
         <div className="user-menu-wrapper" ref={userMenuRef}>
-          <button type="button" className="user-btn" onClick={() => setShowUserMenu((value) => !value)} aria-expanded={showUserMenu} aria-haspopup="menu" aria-label={copy.openUserMenu}>
+          <button type="button" className="user-btn" onClick={() => setShowUserMenu((value) => !value)} aria-expanded={showUserMenu} aria-haspopup="menu" aria-label={`${firstName}, ${getRoleLabel(user, language)} — ${copy.openUserMenu}`}>
             <AvatarBadge user={user} className="user-avatar" title={displayName} />
             <div className="user-details">
               <div className="user-name">{firstName}</div>

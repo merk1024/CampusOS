@@ -501,7 +501,7 @@ function UserManagement({ user, language = 'English' }) {
                   <p className="data-table-meta">{copy.bulkPreviewMeta}</p>
                 </div>
               </div>
-              <div className="data-table-scroll">
+              <div className="data-table-scroll" tabIndex={0} role="region" aria-label={tr(language, 'Таблица', 'Table')}>
                 <table className="data-table">
                   <caption className="sr-only">Bulk import preview rows for user creation</caption>
                   <thead>
@@ -546,7 +546,7 @@ function UserManagement({ user, language = 'English' }) {
                 <p className="data-table-meta">{copy.tempPasswordsMeta}</p>
               </div>
             </div>
-            <div className="data-table-scroll">
+            <div className="data-table-scroll" tabIndex={0} role="region" aria-label={tr(language, 'Таблица', 'Table')}>
               <table className="data-table">
                 <caption className="sr-only">Generated temporary passwords after bulk user creation</caption>
                 <thead>
@@ -745,7 +745,7 @@ function UserManagement({ user, language = 'English' }) {
             compact
           />
         ) : (
-          <div className="data-table-scroll">
+          <div className="data-table-scroll" tabIndex={0} role="region" aria-label={tr(language, 'Таблица', 'Table')}>
             <table className="data-table">
               <caption className="sr-only">{tr(language, 'CampusOS колдонуучулар тизмеси', 'CampusOS user directory table')}</caption>
               <thead>

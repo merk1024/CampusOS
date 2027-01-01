@@ -2104,3 +2104,8 @@ button.schedule-mobile-strip {
     width: 100%;
   }
 }
+
+/* Dark theme: grade colours are lifted so the score stays readable on its tint. */
+:root[data-theme='dark'] .grade-score {
+  color: color-mix(in srgb, var(--grade-accent, var(--accent)) 35%, #ffffff);
+}

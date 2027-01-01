@@ -1402,3 +1402,10 @@
   height: auto;
   white-space: nowrap;
 }
+
+/* Dark theme: light status text on the dark tinted badges (WCAG AA). */
+:root[data-theme='dark'] .att-status-badge.present { color: #6ee7b7; }
+:root[data-theme='dark'] .att-status-badge.late { color: #fcd34d; }
+:root[data-theme='dark'] .att-status-badge.excused { color: #c4b5fd; }
+:root[data-theme='dark'] .att-status-badge.absent { color: #fca5a5; }
+:root[data-theme='dark'] .att-all-present { color: #6ee7b7; border-color: rgba(110, 231, 183, 0.4); }

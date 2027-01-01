@@ -202,7 +202,7 @@ function GradesTable({ grades, totalCount, copy, locale = 'en-GB' }) {
         </div>
       </div>
 
-      <div className="data-table-scroll">
+      <div className="data-table-scroll" tabIndex={0} role="region" aria-label={copy.title}>
         <table className="data-table">
           <caption className="sr-only">CampusOS gradebook table</caption>
           <thead>

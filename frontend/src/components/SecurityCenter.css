@@ -1,4 +1,6 @@
-.security-center { display: grid; gap: 20px; }
+.security-center { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+/* Let wide tables scroll inside their card instead of widening the page on phones. */
+.security-center > * { min-width: 0; }
 .security-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
 .security-filters label { display: grid; gap: 8px; }
 .security-filter-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { hasAdminAccess } from '../roles';
 import SecurityAlerts from './SecurityAlerts';
+import { tr } from '../i18n';
 import AuditIntegrityPanel from './AuditIntegrityPanel';
 import './SecurityCenter.css';
 
@@ -59,7 +60,7 @@ export default function SecurityCenter({ user, language = 'English', locale = 'e
     {error && <p role="alert">{copy.failed} {error}</p>}
     <div className="portal-section-card" aria-busy={loading}>
       <p role="status">{loading ? copy.loading : entries.length ? `${copy.showing}: ${offset + 1}–${offset + entries.length}` : copy.empty}</p>
-      {entries.length > 0 && <div className="data-table-scroll"><table className="data-table">
+      {entries.length > 0 && <div className="data-table-scroll" tabIndex={0} role="region" aria-label={tr(language, 'Таблица', 'Table')}><table className="data-table">
         <caption className="sr-only">{copy.title}</caption>
         <thead><tr><th scope="col">{copy.time}</th><th scope="col">{copy.actor}</th><th scope="col">{copy.action}</th><th scope="col">{copy.change}</th></tr></thead>
         <tbody>{entries.map(entry => <tr key={entry.id}>
