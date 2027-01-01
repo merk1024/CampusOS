@@ -71,3 +71,37 @@ test('teacher marks the rest present, changes one student and saves in a few tap
   await page.reload();
   await expect(page.locator('.att-roster-minimal li').first().getByRole('button', { name: 'Absent' })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('teacher cancels one date and the student sees it in the timetable and the bell', async ({ browser }) => {
+  const teacherPage = await (await browser.newContext()).newPage();
+  await login(teacherPage, 'teacher@alatoo.edu.kg');
+  await teacherPage.goto('/schedule');
+  await teacherPage.getByRole('button', { name: /Cybersecurity Fundamentals, Monday 08:00/ }).first().click();
+  const change = teacherPage.locator('.schedule-date-change');
+  await expect(change).toBeVisible();
+  await change.getByRole('button', { name: 'Cancel class' }).click();
+  await change.getByLabel('Reason').fill('Teacher is ill');
+  await change.getByRole('button', { name: 'Save change' }).click();
+  await expect(change.locator('.schedule-date-change-item')).toContainText('Cancelled');
+
+  const studentPage = await (await browser.newContext()).newPage();
+  await login(studentPage, '240141052');
+  await studentPage.goto('/schedule');
+  const changes = studentPage.locator('.schedule-changes');
+  await expect(changes).toContainText('Cancelled');
+  await expect(changes).toContainText('Teacher is ill');
+  await expect(studentPage.locator('.schedule-overview-item.is-cancelled').first()).toBeVisible();
+  await expect(studentPage.locator('.icon-btn .badge')).toBeVisible();
+
+  // Opening the bell shows the change and its card leads back to the timetable.
+  await studentPage.locator('.icon-btn .badge').click();
+  const card = studentPage.locator('.inbox-card', { hasText: 'Cancelled: Cybersecurity Fundamentals' }).first();
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: 'Open' }).click();
+  await expect(studentPage).toHaveURL(/\/schedule/);
+  await expect(studentPage.locator('.icon-btn .badge')).toHaveCount(0);
+
+  // Restore so the demo timetable is unchanged for other tests.
+  await teacherPage.getByRole('button', { name: 'Restore' }).first().click();
+  await expect(change.locator('.schedule-date-change-item')).toHaveCount(0);
+});

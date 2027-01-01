@@ -2109,3 +2109,51 @@ button.schedule-mobile-strip {
 :root[data-theme='dark'] .grade-score {
   color: color-mix(in srgb, var(--grade-accent, var(--accent)) 35%, #ffffff);
 }
+
+/* One-date changes: student list, overview marks, teacher editor */
+.schedule-changes {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid #fca5a5;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface, #fff) 92%, #dc2626 8%);
+}
+.schedule-changes h2 { margin: 0 0 8px; font-size: 1rem; }
+.schedule-changes ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.schedule-change { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.schedule-change strong { color: #b91c1c; }
+.schedule-change.moved strong { color: #92400e; }
+.schedule-change-reason { color: var(--text-secondary, #475569); }
+.schedule-overview-item.is-cancelled { opacity: 0.72; }
+.schedule-overview-item.is-cancelled strong { text-decoration: line-through; }
+.schedule-overview-change { font-style: normal; font-size: 0.8rem; font-weight: 600; color: #b91c1c; }
+.schedule-overview-item.is-moved .schedule-overview-change { color: #92400e; }
+.schedule-date-change {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color, rgba(148, 163, 184, 0.24));
+}
+.schedule-date-change h4 { margin: 0; }
+.schedule-date-change h4 span { font-weight: 400; color: var(--text-secondary, #475569); }
+.schedule-date-change .form-group { display: grid; gap: 4px; margin: 0; }
+.schedule-date-change-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.schedule-date-change-row .form-group { flex: 1 1 160px; }
+.schedule-date-change-kind { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.schedule-date-change-kind button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.4));
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.schedule-date-change-kind button.active { border-color: #b91c1c; background: #b91c1c; color: #fff; }
+.schedule-date-change-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.schedule-date-change-item { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+:root[data-theme='dark'] .schedule-change strong,
+:root[data-theme='dark'] .schedule-overview-change { color: #fca5a5; }
+:root[data-theme='dark'] .schedule-change.moved strong,
+:root[data-theme='dark'] .schedule-overview-item.is-moved .schedule-overview-change { color: #fcd34d; }

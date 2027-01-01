@@ -7,6 +7,8 @@ import { normalizeCourseId } from '../appShell/pageRoutes';
 import { canManageAcademicRecords, hasAdminAccess, isStudentAccount } from '../roles';
 import { pick, tr } from '../i18n';
 import { confirmAction, showNotice } from './appDialogService';
+import { ClassDateChange, ScheduleChangesList } from './ScheduleChanges';
+import { changeThisWeek } from './scheduleChangeUtils';
 
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const GROUP_CHIP_LIMIT = 6;
@@ -399,6 +401,7 @@ const matchesScope = (item, scope) => {
 function Schedule({ language = 'English', onNavigate }) {
   const copy = SCHEDULE_COPY[language] || SCHEDULE_COPY.English;
   const [schedule, setSchedule] = useState([]);
+  const [exceptions, setExceptions] = useState([]);
   const [courses, setCourses] = useState([]);
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -562,6 +565,20 @@ function Schedule({ language = 'English', onNavigate }) {
     const savedUser = JSON.parse(localStorage.getItem('lms_user'));
     setUser(savedUser);
   }, []);
+
+  const loadExceptions = async () => {
+    try {
+      const response = await api.getScheduleExceptions();
+      setExceptions(response?.exceptions || []);
+    } catch {
+      setExceptions([]);
+    }
+  };
+
+  useEffect(() => {
+    if (!user) return;
+    loadExceptions();
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -1297,6 +1314,8 @@ function Schedule({ language = 'English', onNavigate }) {
         </div>
       )}
 
+      {!canEdit && <ScheduleChangesList exceptions={exceptions} language={language} />}
+
       {!canEdit && overviewByDay.length > 0 && (
         <div className="schedule-overview-strip">
           {overviewByDay.map((section) => (
@@ -1322,12 +1341,19 @@ function Schedule({ language = 'English', onNavigate }) {
                       <small>{item.room || copy.roomTbd}</small>
                     </button>
                   ) : (
-                    <div key={`${item.id}-${item.time_slot}`} className="schedule-overview-item" style={overviewStyle}>
+                    <div key={`${item.id}-${item.time_slot}`} className={`schedule-overview-item${changeThisWeek(exceptions, item) ? ` is-${changeThisWeek(exceptions, item).kind}` : ''}`} style={overviewStyle}>
                       <span>{getSlotStart(item.time_slot)}</span>
                       <strong>{normalizeCourseId(item.course_id)
                         ? <CourseLink className="schedule-course-link" courseId={item.course_id} onNavigate={onNavigate}>{item.subject}</CourseLink>
                         : item.subject}</strong>
                       <small>{item.room || copy.roomTbd}</small>
+                      {changeThisWeek(exceptions, item) && (
+                        <em className="schedule-overview-change">
+                          {changeThisWeek(exceptions, item).kind === 'cancelled'
+                            ? tr(language, 'Жокко чыгарылды', 'Cancelled')
+                            : `${tr(language, 'Которулду', 'Moved')}${changeThisWeek(exceptions, item).new_room ? ` → ${changeThisWeek(exceptions, item).new_room}` : ''}`}
+                        </em>
+                      )}
                     </div>
                   );
                 })}
@@ -1529,6 +1555,20 @@ function Schedule({ language = 'English', onNavigate }) {
                 {!formData.id && <div className="form-group form-group-wide"><label>{copy.applyToHours}</label><div className="schedule-slot-picker">{timeSlots.map((slot) => <button key={slot} type="button" className={`schedule-slot-chip ${selectedTimeSlots.includes(slot) ? 'active' : ''}`} onClick={() => toggleTimeSlot(slot)}>{slot}</button>)}</div><p className="schedule-slot-hint">{copy.selected}: {selectedTimeSlots.length ? selectedTimeSlots.join(', ') : copy.none}</p></div>}
               </div>
               <datalist id="schedule-groups">{groupOptions.map((groupName) => <option key={groupName} value={groupName} />)}</datalist>
+              {formData.id && (() => {
+                const openEntry = schedule.find((item) => item.id === formData.id && item.time_slot === formData.time_slot)
+                  || schedule.find((item) => item.id === formData.id);
+                return openEntry ? (
+                  <ClassDateChange
+                    key={openEntry.id}
+                    entries={schedule}
+                    entry={openEntry}
+                    exceptions={exceptions}
+                    language={language}
+                    onChanged={loadExceptions}
+                  />
+                ) : null;
+              })()}
               <div className="form-actions">
                 {formData.id && <button type="button" className="btn-danger" onClick={handleDelete}>{copy.delete}</button>}
                 <button type="button" className="btn-secondary" onClick={closeModal}>{copy.cancel}</button>

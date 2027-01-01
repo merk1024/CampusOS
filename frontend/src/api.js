@@ -587,6 +587,29 @@ export const api = {
     });
   },
 
+  async getScheduleExceptions({ from, to } = {}) {
+    const query = new URLSearchParams();
+    if (from) query.set('from', from);
+    if (to) query.set('to', to);
+    const suffix = query.toString() ? `?${query}` : '';
+    return request(`/schedule/exceptions${suffix}`, { headers: getHeaders() });
+  },
+
+  async saveScheduleException(scheduleId, date, change) {
+    return request(`/schedule/${scheduleId}/exceptions/${date}`, {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify(change)
+    });
+  },
+
+  async deleteScheduleException(scheduleId, date) {
+    return request(`/schedule/${scheduleId}/exceptions/${date}`, {
+      method: 'DELETE',
+      headers: getHeaders()
+    });
+  },
+
   async getAnnouncements() {
     return request('/announcements', { headers: getHeaders() });
   },
