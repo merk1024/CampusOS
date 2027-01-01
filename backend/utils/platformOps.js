@@ -100,9 +100,23 @@ async function createNotificationInboxEntry({
   status = 'delivered',
   metadata = null,
   deliveredAt = null
-}) {
+}, { onlyIfMissing = false } = {}) {
   if (!userId || !sourceType || !sourceId || !title || !message) {
     return null;
+  }
+
+  // Reminders are created on read; once a row exists its read state must not be reset.
+  if (onlyIfMissing) {
+    const insert = db.client === 'postgres'
+      ? `INSERT INTO notification_inbox
+          (user_id, source_type, source_id, title, message, status, metadata, delivered_at, is_read)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8, CURRENT_TIMESTAMP), FALSE)
+         ON CONFLICT (user_id, source_type, source_id) DO NOTHING`
+      : `INSERT OR IGNORE INTO notification_inbox
+          (user_id, source_type, source_id, title, message, status, metadata, delivered_at, is_read)
+         VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), 0)`;
+    const params = [userId, sourceType, String(sourceId), title, message, status, safeJson(metadata), toDatabaseTimestamp(deliveredAt)];
+    return db.client === 'postgres' ? db.query(insert, params) : db.run(insert, params);
   }
 
   if (db.client === 'postgres') {

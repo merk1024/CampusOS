@@ -469,6 +469,28 @@ const getMigrationDefinitions = () => ([
           PRIMARY KEY (student_id, course_id, topic_id)
         )`
       ]);
+    }  },
+  {
+    version: '2027-01-02-012-schedule-exceptions',
+    description: 'One-date cancellations and moves of a timetable class',
+    async apply(context) {
+      const timestamp = context.client === 'postgres' ? 'TIMESTAMPTZ' : 'DATETIME';
+      const id = context.client === 'postgres' ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+      await context.runStatements([
+        `CREATE TABLE IF NOT EXISTS schedule_exceptions (
+          id ${id},
+          schedule_id INTEGER NOT NULL REFERENCES schedule(id) ON DELETE CASCADE,
+          date TEXT NOT NULL,
+          kind TEXT NOT NULL CHECK (kind IN ('cancelled', 'moved')),
+          new_time_slot TEXT,
+          new_room TEXT,
+          reason TEXT,
+          created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+          created_at ${timestamp} DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE (schedule_id, date)
+        )`,
+        'CREATE INDEX IF NOT EXISTS idx_schedule_exceptions_date ON schedule_exceptions (date)'
+      ]);
     }
   }
 ]);

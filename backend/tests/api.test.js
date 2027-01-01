@@ -1728,3 +1728,105 @@ test('frontend error reports are typed and size-limited before they reach the au
   assert.ok(details.userAgent.length <= 301);
   assert.equal(details.route, '{"nested":true}');
 });
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const nextDateFor = (dayName, offsetWeeks = 0) => {
+  const date = new Date();
+  date.setUTCHours(0, 0, 0, 0);
+  const target = WEEKDAYS.indexOf(dayName);
+  const delta = (target - date.getUTCDay() + 7) % 7 || 7;
+  date.setUTCDate(date.getUTCDate() + delta + offsetWeeks * 7);
+  return date.toISOString().slice(0, 10);
+};
+const shiftDate = (isoDate, days) => {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
+test('teacher cancels one date and only that class\'s students are notified', async () => {
+  const student = await login('240141052', process.env.SEED_STUDENT_PASSWORD);
+  const studentRow = await db.get("SELECT id, group_name FROM users WHERE student_id = '240141052'");
+  const outsiderRow = await db.get(
+    "SELECT student_id FROM users WHERE role = 'student' AND group_name <> ? AND student_id IS NOT NULL LIMIT 1",
+    [studentRow.group_name]
+  );
+  const outsider = await login(outsiderRow.student_id, process.env.SEED_STUDENT_PASSWORD);
+
+  const own = await request('/api/schedule', { headers: authHeaders(student.token) });
+  const entry = own.body.schedule.find((item) => item.course_id && (item.audience_type || 'group') === 'group');
+  assert.ok(entry, 'student has a group class');
+  const teacherRow = await db.get('SELECT u.email FROM courses c JOIN users u ON u.id = c.teacher_id WHERE c.id = ?', [entry.course_id]);
+  const teacher = await login(teacherRow.email, process.env.SEED_TEACHER_PASSWORD);
+  const otherTeacherRow = await db.get(
+    "SELECT email FROM users WHERE role = 'teacher' AND email <> ? AND id NOT IN (SELECT teacher_id FROM courses WHERE id = ? AND teacher_id IS NOT NULL) LIMIT 1",
+    [teacherRow.email, entry.course_id]
+  );
+
+  const date = nextDateFor(entry.day);
+  const route = `/api/schedule/${entry.id}/exceptions/${date}`;
+  const put = (token, body, path = route) => request(path, { method: 'PUT', headers: authHeaders(token), body: JSON.stringify(body) });
+  const inbox = async (token) => (await request('/api/ops/notifications/me', { headers: authHeaders(token) })).body.notifications;
+  const sourceId = `exception:${entry.id}:${date}`;
+
+  const cancelled = await put(teacher.token, { kind: 'cancelled', reason: 'Teacher is ill' });
+  assert.equal(cancelled.response.status, 200, JSON.stringify(cancelled.body));
+  let rows = (await inbox(student.token)).filter((row) => row.source_id === sourceId);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].source_type, 'schedule');
+  assert.equal(rows[0].metadata.kind, 'cancelled');
+  assert.equal(rows[0].metadata.reason, 'Teacher is ill');
+  assert.equal(rows[0].metadata.link, 'schedule');
+
+  const moved = await put(teacher.token, { kind: 'moved', newRoom: 'B-204', reason: 'Projector broken' });
+  assert.equal(moved.response.status, 200);
+  rows = (await inbox(student.token)).filter((row) => row.source_id === sourceId);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].metadata.kind, 'moved');
+  assert.equal(rows[0].metadata.newRoom, 'B-204');
+
+  const listed = await request('/api/schedule/exceptions', { headers: authHeaders(student.token) });
+  assert.equal(listed.response.status, 200);
+  assert.ok(listed.body.exceptions.some((item) => Number(item.schedule_id) === Number(entry.id) && item.date === date && item.kind === 'moved'));
+
+  assert.equal((await inbox(outsider.token)).filter((row) => row.source_id === sourceId).length, 0);
+  const outsiderList = await request('/api/schedule/exceptions', { headers: authHeaders(outsider.token) });
+  assert.ok(!outsiderList.body.exceptions.some((item) => Number(item.schedule_id) === Number(entry.id)));
+
+  assert.equal((await put(teacher.token, { kind: 'cancelled', reason: 'x' }, `/api/schedule/${entry.id}/exceptions/${shiftDate(date, 1)}`)).response.status, 400);
+  assert.equal((await put(teacher.token, { kind: 'cancelled', reason: 'x' }, `/api/schedule/${entry.id}/exceptions/${shiftDate(date, -7 * 60)}`)).response.status, 400);
+  assert.equal((await put(teacher.token, { kind: 'moved', reason: 'x' })).response.status, 400);
+  assert.equal((await put(teacher.token, { kind: 'cancelled', reason: 'x'.repeat(301) })).response.status, 400);
+  assert.equal((await put(teacher.token, { kind: 'holiday' })).response.status, 400);
+
+  if (otherTeacherRow) {
+    const otherTeacher = await login(otherTeacherRow.email, process.env.SEED_TEACHER_PASSWORD);
+    assert.equal((await put(otherTeacher.token, { kind: 'cancelled' })).response.status, 403);
+    assert.equal((await request(route, { method: 'DELETE', headers: authHeaders(otherTeacher.token) })).response.status, 403);
+  }
+  assert.equal((await put(student.token, { kind: 'cancelled' })).response.status, 403);
+
+  const restored = await request(route, { method: 'DELETE', headers: authHeaders(teacher.token) });
+  assert.equal(restored.response.status, 200);
+  rows = (await inbox(student.token)).filter((row) => row.source_id === sourceId);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].metadata.kind, 'restored');
+  assert.equal((await request(route, { method: 'DELETE', headers: authHeaders(teacher.token) })).response.status, 404);
+
+  const audit = await db.get("SELECT COUNT(*) AS n FROM system_audit_log WHERE entity_type = 'schedule-exception'");
+  assert.ok(Number(audit.n) >= 3);
+
+  // Editing the weekly entry itself tells the same audience.
+  const full = (await request('/api/schedule', { headers: authHeaders(teacher.token) })).body.schedule.find((item) => item.id === entry.id);
+  const updated = await request(`/api/schedule/${entry.id}`, {
+    method: 'PUT',
+    headers: authHeaders(teacher.token),
+    body: JSON.stringify({ ...full, room: 'Z-999' })
+  });
+  assert.equal(updated.response.status, 200, JSON.stringify(updated.body));
+  const changed = (await inbox(student.token)).find((row) => row.source_id === `entry:${entry.id}`);
+  assert.equal(changed?.metadata.kind, 'timetable-changed');
+  assert.equal(changed.metadata.room, 'Z-999');
+  assert.equal((await inbox(outsider.token)).filter((row) => row.source_id === `entry:${entry.id}`).length, 0);
+  await request(`/api/schedule/${entry.id}`, { method: 'PUT', headers: authHeaders(teacher.token), body: JSON.stringify(full) });
+});

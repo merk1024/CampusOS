@@ -7,6 +7,17 @@ const { logSystemAudit } = require('../utils/platformOps');
 const { hasAdminAccess } = require('../utils/access');
 
 const { timeSlotsOverlap } = require('../utils/timeSlots');
+const { notifyScheduleException, notifyTimetableEntry, resolveScheduleAudience } = require('../services/notificationService');
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const todayIso = () => new Date().toISOString().slice(0, 10);
+const addDaysIso = (iso, days) => {
+  const date = new Date(`${iso}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+const isRealDate = (value) => ISO_DATE.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 const canManageCourse = async (user, courseId) => hasAdminAccess(user) || Boolean(courseId && await db.get(
   'SELECT id FROM courses WHERE id = ? AND teacher_id = ?', [courseId, user.id]
 ));
@@ -208,22 +219,15 @@ const isValidationError = (message) => (
   ].includes(message)
 );
 
-// Get schedule
-router.get('/', auth, async (req, res) => {
-  try {
-    let query = `
-      ${SCHEDULE_SELECT}
-      ORDER BY COALESCE(s.group_name, ''), COALESCE(s.subgroup_name, ''), s.day, s.time_slot
-    `;
-    let params = [];
-
-    if (req.user.role === 'student') {
-      query = `
-        ${SCHEDULE_SELECT}
-        LEFT JOIN course_enrollments ce
-          ON ce.course_id = s.course_id
-         AND ce.student_id = ?
-        WHERE
+// Which timetable rows a user may see: students their own group/subgroup/individual classes
+// (course classes only when enrolled), teachers the classes of their courses, admins all.
+const visibleScheduleFilter = (user) => {
+  if (user.role === 'student') {
+    return {
+      join: `LEFT JOIN course_enrollments ce
+               ON ce.course_id = s.course_id
+              AND ce.student_id = ?`,
+      where: `WHERE
           (
             (
               s.group_name = ?
@@ -246,28 +250,164 @@ router.get('/', auth, async (req, res) => {
               COALESCE(s.audience_type, 'group') = 'individual'
               AND s.student_user_id = ?
             )
-          )
-        ORDER BY s.day, s.time_slot
-      `;
-      params = [
-        req.user.id,
-        req.user.group_name,
-        req.user.group_name,
-        req.user.subgroup_name,
-        req.user.id,
-        req.user.id
-      ];
-    }
+          )`,
+      params: [user.id, user.group_name, user.group_name, user.subgroup_name, user.id, user.id]
+    };
+  }
+  if (user.role === 'teacher' && !hasAdminAccess(user)) {
+    return { join: '', where: 'WHERE c.teacher_id = ?', params: [user.id] };
+  }
+  return { join: '', where: '', params: [] };
+};
 
-    if (req.user.role === 'teacher' && !hasAdminAccess(req.user)) {
-      query = `${SCHEDULE_SELECT} WHERE c.teacher_id = ? ORDER BY s.day, s.time_slot`;
-      params = [req.user.id];
-    }
-    const result = await db.all(query, params);
+// Get schedule
+router.get('/', auth, async (req, res) => {
+  try {
+    const filter = visibleScheduleFilter(req.user);
+    const order = filter.where
+      ? 'ORDER BY s.day, s.time_slot'
+      : "ORDER BY COALESCE(s.group_name, ''), COALESCE(s.subgroup_name, ''), s.day, s.time_slot";
+    const result = await db.all(`${SCHEDULE_SELECT} ${filter.join} ${filter.where} ${order}`, filter.params);
     res.json({ schedule: result });
   } catch (error) {
     console.error('Get schedule error:', error);
     res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// One-date changes (cancellations and moves) the user may see, today + 14 days by default.
+router.get('/exceptions', auth, async (req, res) => {
+  try {
+    const from = isRealDate(String(req.query.from || '')) ? req.query.from : todayIso();
+    const to = isRealDate(String(req.query.to || '')) ? req.query.to : addDaysIso(from, 14);
+    const filter = visibleScheduleFilter(req.user);
+    const rangeClause = `${filter.where ? `${filter.where} AND` : 'WHERE'} se.date >= ? AND se.date <= ?`;
+    const exceptions = await db.all(
+      `SELECT se.id, se.schedule_id, se.date, se.kind, se.new_time_slot, se.new_room, se.reason,
+              s.subject, s.day, s.time_slot, s.room, s.group_name, s.subgroup_name, s.course_id,
+              c.name AS course_name, c.code AS course_code
+       FROM schedule_exceptions se
+       JOIN schedule s ON s.id = se.schedule_id
+       LEFT JOIN courses c ON c.id = s.course_id
+       ${filter.join}
+       ${rangeClause}
+       ORDER BY se.date, s.time_slot`,
+      [...filter.params, from, to]
+    );
+    res.json({ from, to, exceptions });
+  } catch (error) {
+    console.error('Get schedule exceptions error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+const loadExceptionContext = async (req, res) => {
+  const entry = await getScheduleById(req.params.id);
+  if (!entry) {
+    res.status(404).json({ error: 'Schedule not found' });
+    return null;
+  }
+  if (!await canManageCourse(req.user, entry.course_id)) {
+    res.status(403).json({ error: 'Access denied' });
+    return null;
+  }
+  const { date } = req.params;
+  if (!isRealDate(date)) {
+    res.status(400).json({ error: 'Date must be YYYY-MM-DD' });
+    return null;
+  }
+  return { entry, date };
+};
+
+// Cancel or move one class on one date.
+router.put('/:id/exceptions/:date', auth, isTeacherOrAdmin, async (req, res) => {
+  try {
+    const context = await loadExceptionContext(req, res);
+    if (!context) return undefined;
+    const { entry, date } = context;
+
+    const kind = String(req.body?.kind || '').trim();
+    const reason = String(req.body?.reason || '').trim();
+    const newTimeSlot = String(req.body?.newTimeSlot || '').trim() || null;
+    const newRoom = String(req.body?.newRoom || '').trim() || null;
+    const weekdayIndex = WEEKDAYS.indexOf(entry.day);
+
+    if (!['cancelled', 'moved'].includes(kind)) return res.status(400).json({ error: 'Kind must be cancelled or moved' });
+    if (weekdayIndex >= 0 && new Date(`${date}T00:00:00Z`).getUTCDay() !== weekdayIndex) {
+      return res.status(400).json({ error: `This class takes place on ${entry.day}` });
+    }
+    if (date < todayIso()) return res.status(400).json({ error: 'Date is in the past' });
+    if (reason.length > 300) return res.status(400).json({ error: 'Reason is too long' });
+    if ((newTimeSlot && newTimeSlot.length > 64) || (newRoom && newRoom.length > 64)) {
+      return res.status(400).json({ error: 'Time or room is too long' });
+    }
+    if (kind === 'moved' && !newTimeSlot && !newRoom) {
+      return res.status(400).json({ error: 'A move needs a new time or room' });
+    }
+
+    const values = kind === 'moved' ? [newTimeSlot, newRoom] : [null, null];
+    const exception = await db.transaction(async (tx) => {
+      const existing = await tx.get('SELECT id FROM schedule_exceptions WHERE schedule_id = ? AND date = ?', [entry.id, date]);
+      if (existing) {
+        await tx.run(
+          'UPDATE schedule_exceptions SET kind = ?, new_time_slot = ?, new_room = ?, reason = ?, created_by = ? WHERE id = ?',
+          [kind, ...values, reason || null, req.user.id, existing.id]
+        );
+      } else {
+        await tx.run(
+          'INSERT INTO schedule_exceptions (schedule_id, date, kind, new_time_slot, new_room, reason, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [entry.id, date, kind, ...values, reason || null, req.user.id]
+        );
+      }
+      const saved = await tx.get('SELECT * FROM schedule_exceptions WHERE schedule_id = ? AND date = ?', [entry.id, date]);
+      await logSystemAudit({
+        entityType: 'schedule-exception',
+        entityId: saved.id,
+        action: existing ? 'update' : 'create',
+        summary: `${req.user.email} ${kind === 'cancelled' ? 'cancelled' : 'moved'} "${entry.subject}" on ${date}`,
+        details: { scheduleId: entry.id, date, kind, newTimeSlot: values[0], newRoom: values[1], reason: reason || null },
+        changedBy: req.user.id,
+        requestId: req.requestId
+      });
+      return saved;
+    });
+
+    await notifyScheduleException(entry, kind, { date, reason, newTimeSlot: values[0], newRoom: values[1] });
+    return res.json({ exception });
+  } catch (error) {
+    console.error('Save schedule exception error:', error);
+    return res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Undo a one-date change: the class takes place as in the weekly timetable.
+router.delete('/:id/exceptions/:date', auth, isTeacherOrAdmin, async (req, res) => {
+  try {
+    const context = await loadExceptionContext(req, res);
+    if (!context) return undefined;
+    const { entry, date } = context;
+
+    const existing = await db.get('SELECT * FROM schedule_exceptions WHERE schedule_id = ? AND date = ?', [entry.id, date]);
+    if (!existing) return res.status(404).json({ error: 'No change for this date' });
+
+    await db.transaction(async (tx) => {
+      await tx.run('DELETE FROM schedule_exceptions WHERE id = ?', [existing.id]);
+      await logSystemAudit({
+        entityType: 'schedule-exception',
+        entityId: existing.id,
+        action: 'delete',
+        summary: `${req.user.email} restored "${entry.subject}" on ${date}`,
+        details: { scheduleId: entry.id, date, previousKind: existing.kind },
+        changedBy: req.user.id,
+        requestId: req.requestId
+      });
+    });
+
+    await notifyScheduleException(entry, 'restored', { date });
+    return res.json({ message: 'Class restored' });
+  } catch (error) {
+    console.error('Delete schedule exception error:', error);
+    return res.status(500).json({ error: 'Server error' });
   }
 });
 
@@ -326,6 +466,7 @@ router.post('/', auth, isTeacherOrAdmin, async (req, res) => {
       return res.status(409).json({ error: outcome.conflict.message, conflict: outcome.conflict });
     }
     const { inserted } = outcome;
+    await notifyTimetableEntry(inserted, 'timetable-created');
 
     res.status(201).json({ message: 'Schedule created', schedule: inserted });
   } catch (error) {
@@ -421,6 +562,7 @@ router.put('/:id', auth, isTeacherOrAdmin, async (req, res) => {
       return res.status(409).json({ error: outcome.conflict.message, conflict: outcome.conflict });
     }
     const { updated } = outcome;
+    await notifyTimetableEntry(updated, 'timetable-changed');
 
     res.json({ message: 'Schedule updated', schedule: updated });
   } catch (error) {
@@ -444,6 +586,7 @@ router.delete('/:id', auth, isTeacherOrAdmin, async (req, res) => {
       return res.status(403).json({ error: 'Access denied' });
     }
 
+    const audience = await resolveScheduleAudience(existingSchedule);
     await inScheduleTransaction(async () => {
       await db.run('DELETE FROM schedule WHERE id = ?', [req.params.id]);
 
@@ -465,6 +608,7 @@ router.delete('/:id', auth, isTeacherOrAdmin, async (req, res) => {
       });
     });
 
+    await notifyTimetableEntry(existingSchedule, 'timetable-deleted', audience);
     res.json({ message: 'Schedule deleted' });
   } catch (error) {
     console.error('Delete schedule error:', error);
