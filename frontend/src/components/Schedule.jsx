@@ -7,6 +7,8 @@ import { normalizeCourseId } from '../appShell/pageRoutes';
 import { canManageAcademicRecords, hasAdminAccess, isStudentAccount } from '../roles';
 import { pick, tr } from '../i18n';
 import { confirmAction, showNotice } from './appDialogService';
+// Shared modal and form styles live with the users page; a teacher may never open that page.
+import '../UserManagement.css';
 import { ClassDateChange, ScheduleChangesList } from './ScheduleChanges';
 import { changeThisWeek } from './scheduleChangeUtils';
 

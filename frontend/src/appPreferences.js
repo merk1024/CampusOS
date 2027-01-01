@@ -514,7 +514,7 @@ export const getReminderUnreadCount = (notifications = [], reminderMode = DEFAUL
       const type = String(notification?.metadata?.type || '').toLowerCase();
       return type === 'important'
         || Boolean(notification?.metadata?.isPinned)
-        || String(notification?.source_type || '').toLowerCase() === 'import';
+        || ['import', 'schedule'].includes(String(notification?.source_type || '').toLowerCase());
     }).length;
   }
 

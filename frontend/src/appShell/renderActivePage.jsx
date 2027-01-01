@@ -52,6 +52,7 @@ export function renderActivePage({
       return (
         <Messages
           user={user}
+          onNavigate={onNavigate}
           locale={locale}
           language={language}
           onUnreadCountChange={onUnreadCountChange}

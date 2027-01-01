@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { api } from '../api';
+import { describeNotification } from './notificationText';
 import EmptyState from './EmptyState';
 import StatusBanner from './StatusBanner';
 import { canManageAcademicRecords, hasAdminAccess } from '../roles';
@@ -75,7 +76,8 @@ const MESSAGES_COPY = {
     deleteConfirm: 'Delete this announcement?',
     failedLoad: 'Failed to load message center',
     typeLabels: { all: 'All', important: 'Important', exam: 'Exams', general: 'General' },
-    inboxLabels: { all: 'All inbox', unread: 'Unread', announcement: 'Announcements', import: 'Imports', system: 'System' },
+    inboxLabels: { all: 'All inbox', unread: 'Unread', announcement: 'Announcements', schedule: 'Timetable', assignment: 'Assignments', import: 'Imports', system: 'System' },
+    openLinked: 'Open',
     audienceLabels: { all: 'All users', students: 'Students', teachers: 'Teachers', admins: 'Admins', group: 'Specific groups', course: 'Specific course' },
     inboxTitle: 'Inbox',
     announcementsTitle: 'Announcements'
@@ -129,7 +131,8 @@ const MESSAGES_COPY = {
     deleteConfirm: 'Бул билдирүүнү өчүрөсүзбү?',
     failedLoad: 'Билдирүүлөр борборун жүктөө мүмкүн болгон жок',
     typeLabels: { all: 'Баары', important: 'Маанилүү', exam: 'Экзамендер', general: 'Жалпы' },
-    inboxLabels: { all: 'Бардык inbox', unread: 'Окулбаган', announcement: 'Билдирүүлөр', import: 'Импорттор', system: 'Система' },
+    inboxLabels: { all: 'Бардык inbox', unread: 'Окулбаган', announcement: 'Билдирүүлөр', schedule: 'Жадыбал', assignment: 'Тапшырмалар', import: 'Импорттор', system: 'Система' },
+    openLinked: 'Ачуу',
     audienceLabels: { all: 'Бардык колдонуучулар', students: 'Студенттер', teachers: 'Окутуучулар', admins: 'Админдер', group: 'Белгилүү топтор', course: 'Белгилүү курс' },
     inboxTitle: 'Inbox',
     announcementsTitle: 'Билдирүүлөр'
@@ -156,7 +159,10 @@ const getNotificationTone = (sourceType) => {
     case 'announcement':
       return 'exam';
     case 'import':
+    case 'schedule':
       return 'important';
+    case 'assignment':
+      return 'exam';
     default:
       return 'general';
   }
@@ -164,7 +170,7 @@ const getNotificationTone = (sourceType) => {
 
 const normalizeNotificationSource = (notification) => {
   const sourceType = String(notification?.source_type || 'system').trim().toLowerCase();
-  return ['announcement', 'import', 'system'].includes(sourceType) ? sourceType : 'system';
+  return ['announcement', 'schedule', 'assignment', 'import', 'system'].includes(sourceType) ? sourceType : 'system';
 };
 
 const buildFilterCountMap = (items, getKey, keys) => {
@@ -181,7 +187,7 @@ const buildFilterCountMap = (items, getKey, keys) => {
   return initial;
 };
 
-function Messages({ user, onUnreadCountChange, locale = 'en-GB', language = 'English' }) {
+function Messages({ user, onUnreadCountChange, onNavigate, locale = 'en-GB', language = 'English' }) {
   const isAdmin = hasAdminAccess(user);
   const emptyForm = { ...EMPTY_FORM, audienceScope: isAdmin ? 'all' : 'course' };
   const copy = MESSAGES_COPY[language] || MESSAGES_COPY.English;
@@ -195,6 +201,8 @@ function Messages({ user, onUnreadCountChange, locale = 'en-GB', language = 'Eng
     all: { label: copy.inboxLabels.all, badge: 'INB' },
     unread: { label: copy.inboxLabels.unread, badge: 'NEW' },
     announcement: { label: copy.inboxLabels.announcement, badge: 'ANN' },
+    schedule: { label: copy.inboxLabels.schedule, badge: 'TT' },
+    assignment: { label: copy.inboxLabels.assignment, badge: 'ASG' },
     import: { label: copy.inboxLabels.import, badge: 'IMP' },
     system: { label: copy.inboxLabels.system, badge: 'SYS' }
   }), [copy]);
@@ -244,6 +252,7 @@ function Messages({ user, onUnreadCountChange, locale = 'en-GB', language = 'Eng
       let unreadCount = Number(notificationResponse?.summary?.unread || 0);
 
       if (markInboxRead && unreadCount > 0) {
+        setActiveView('inbox');
         await api.markAllNotificationsRead();
         const [announcementRefresh, notificationRefresh] = await Promise.all([
           api.getAnnouncements(),
@@ -435,6 +444,17 @@ function Messages({ user, onUnreadCountChange, locale = 'en-GB', language = 'Eng
     } catch (err) {
       setError(err.message || 'Failed to update inbox state');
     }
+  };
+
+  const handleOpenLinked = async (notification) => {
+    if (!notification.is_read) {
+      try {
+        await api.markNotificationRead(notification.id);
+      } catch {
+        // Opening the page matters more than the read flag.
+      }
+    }
+    onNavigate(notification.metadata.link);
   };
 
   const handleMarkNotificationRead = async (notificationId) => {
@@ -754,6 +774,8 @@ function Messages({ user, onUnreadCountChange, locale = 'en-GB', language = 'Eng
               const sourceKey = normalizeNotificationSource(notification);
               const sourceMeta = inboxMeta[sourceKey] || inboxMeta.system;
               const tone = getNotificationTone(sourceKey);
+              const text = describeNotification(notification, language);
+              const link = notification.metadata?.link;
 
               return (
                 <article
@@ -767,12 +789,19 @@ function Messages({ user, onUnreadCountChange, locale = 'en-GB', language = 'Eng
                         <span className="message-type-label">{sourceMeta.label}</span>
                         {!notification.is_read && <span className="message-unread-chip">{copy.unread}</span>}
                       </div>
-                      <h3>{notification.title}</h3>
+                      <h3>{text.title}</h3>
                       <div className="message-subline">
                         <span>{formatDateTime(notification.delivered_at || notification.created_at, locale, copy.dateUnavailable)}</span>
                         <span>{notification.status || 'delivered'}</span>
                       </div>
                     </div>
+                    {link && onNavigate && (
+                      <div className="message-actions">
+                        <button type="button" className="btn-secondary" onClick={() => handleOpenLinked(notification)}>
+                          {copy.openLinked}
+                        </button>
+                      </div>
+                    )}
                     {!notification.is_read && (
                       <div className="message-actions">
                         <button
@@ -785,7 +814,7 @@ function Messages({ user, onUnreadCountChange, locale = 'en-GB', language = 'Eng
                       </div>
                     )}
                   </div>
-                  <div className="message-content">{notification.message}</div>
+                  <div className="message-content">{text.message}</div>
                 </article>
               );
             })

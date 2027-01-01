@@ -102,6 +102,7 @@ test('teacher cancels one date and the student sees it in the timetable and the 
   await expect(studentPage.locator('.icon-btn .badge')).toHaveCount(0);
 
   // Restore so the demo timetable is unchanged for other tests.
-  await teacherPage.getByRole('button', { name: 'Restore' }).first().click();
+  await change.getByRole('button', { name: 'Restore' }).first().click();
+  await teacherPage.getByRole('alertdialog').getByRole('button', { name: 'Restore' }).click();
   await expect(change.locator('.schedule-date-change-item')).toHaveCount(0);
 });
