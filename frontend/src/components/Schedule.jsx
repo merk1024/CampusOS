@@ -9,6 +9,8 @@ import { pick, tr } from '../i18n';
 import { confirmAction, showNotice } from './appDialogService';
 
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const GROUP_CHIP_LIMIT = 6;
+
 const DAY_LABELS = {
   English: {
     Monday: 'Monday',
@@ -1124,7 +1126,6 @@ function Schedule({ language = 'English', onNavigate }) {
             <p>{[studentGroup, studentSubgroup].filter(Boolean).join(' · ')}</p>
           ) : null}
         </div>
-        {canEdit && <div className="page-actions"><p className="edit-hint">{copy.adminHint}</p></div>}
       </div>
 
       {canEdit && <details className="academic-details schedule-overview">
@@ -1220,29 +1221,29 @@ function Schedule({ language = 'English', onNavigate }) {
             <div className="schedule-group-field">
               <span className="management-summary-label">{copy.groupSchedule}</span>
               <div className="schedule-group-select-row">
-                <select className="schedule-group-select" aria-label={copy.groupSchedule} value={groupOptions.includes(selectedGroup) ? selectedGroup : ''} onChange={(event) => { setSelectedGroup(event.target.value); setShowCustomGroupInput(false); }}>
-                  <option value="" disabled>{groupOptions.length ? copy.chooseGroup : copy.noGroupsYet}</option>
-                  {groupOptions.map((groupName) => <option key={groupName} value={groupName}>{groupName}</option>)}
-                </select>
+                {groupOptions.length > GROUP_CHIP_LIMIT || groupOptions.length === 0 ? (
+                  <select className="schedule-group-select" aria-label={copy.groupSchedule} value={groupOptions.includes(selectedGroup) ? selectedGroup : ''} onChange={(event) => { setSelectedGroup(event.target.value); setShowCustomGroupInput(false); }}>
+                    <option value="" disabled>{groupOptions.length ? copy.chooseGroup : copy.noGroupsYet}</option>
+                    {groupOptions.map((groupName) => <option key={groupName} value={groupName}>{groupName}</option>)}
+                  </select>
+                ) : (
+                  <div className="management-filters schedule-group-chips" role="group" aria-label={copy.groupSchedule}>
+                    {groupOptions.map((groupName) => (
+                      <button key={groupName} type="button" aria-pressed={selectedGroup === groupName} className={`management-filter-chip ${selectedGroup === groupName ? 'active' : ''}`} onClick={() => { setSelectedGroup(groupName); setShowCustomGroupInput(false); }}>
+                        {groupName}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <button type="button" className="management-filter-chip" onClick={() => { setSelectedGroup(''); setShowCustomGroupInput(true); }}>{copy.newGroup}</button>
               </div>
               {usesCustomGroup && <input value={selectedGroup} onChange={(event) => setSelectedGroup(event.target.value)} placeholder={tr(language, 'Мисалы, CYB-23', 'For example CYB-23')} />}
             </div>
 
-            {groupOptions.length > 0 && (
-              <div className="management-filters schedule-group-chips">
-                {groupOptions.map((groupName) => (
-                  <button key={groupName} type="button" className={`management-filter-chip ${selectedGroup === groupName ? 'active' : ''}`} onClick={() => { setSelectedGroup(groupName); setShowCustomGroupInput(false); }}>
-                    {groupName}
-                  </button>
-                ))}
-              </div>
-            )}
-
             <div className="management-filters schedule-group-chips">
-              <button type="button" className={`management-filter-chip ${selectedAudienceView === 'group' ? 'active' : ''}`} onClick={() => setSelectedAudienceView('group')}>{copy.wholeGroup}</button>
-              <button type="button" className={`management-filter-chip ${selectedAudienceView === 'subgroup' ? 'active' : ''}`} onClick={() => setSelectedAudienceView('subgroup')}>{copy.subgroup}</button>
-              {isAdmin && <button type="button" className={`management-filter-chip ${selectedAudienceView === 'individual' ? 'active' : ''}`} onClick={() => setSelectedAudienceView('individual')}>{copy.individual}</button>}
+              <button type="button" aria-pressed={selectedAudienceView === 'group'} className={`management-filter-chip ${selectedAudienceView === 'group' ? 'active' : ''}`} onClick={() => setSelectedAudienceView('group')}>{copy.wholeGroup}</button>
+              <button type="button" aria-pressed={selectedAudienceView === 'subgroup'} className={`management-filter-chip ${selectedAudienceView === 'subgroup' ? 'active' : ''}`} onClick={() => setSelectedAudienceView('subgroup')}>{copy.subgroup}</button>
+              {isAdmin && <button type="button" aria-pressed={selectedAudienceView === 'individual'} className={`management-filter-chip ${selectedAudienceView === 'individual' ? 'active' : ''}`} onClick={() => setSelectedAudienceView('individual')}>{copy.individual}</button>}
             </div>
 
             {selectedAudienceView === 'subgroup' && (
@@ -1281,17 +1282,9 @@ function Schedule({ language = 'English', onNavigate }) {
               </div>
             </div>
           </div>
-          <p className="schedule-group-hint">
-            {selectedAudienceView === 'individual'
-              ? copy.individualHint
-              : selectedAudienceView === 'subgroup'
-                ? copy.subgroupHint
-                : copy.wholeGroupHint}
-          </p>
         </div>
       ) : (
-        <div className="management-toolbar schedule-group-toolbar">
-          <div className="schedule-group-field"><span className="management-summary-label">{copy.yourTimetableSource}</span><input value={`${studentGroup}${studentSubgroup ? ` / ${studentSubgroup}` : ''}`} readOnly aria-label={copy.yourTimetableSource} /></div>
+        <div className="schedule-student-filter">
           <div className="schedule-group-field">
             <span className="management-summary-label">{copy.courseFilter}</span>
             <div className="schedule-group-select-row">
@@ -1299,14 +1292,12 @@ function Schedule({ language = 'English', onNavigate }) {
                 <option value="">{copy.allLinkedCourses}</option>
                 {courseOptions.map((course) => <option key={course.id} value={course.id}>{course.code} - {course.name}</option>)}
               </select>
-              <button type="button" className="management-filter-chip" onClick={resetFilters}>{copy.reset}</button>
             </div>
           </div>
-          <p className="schedule-group-hint">{copy.studentHint}</p>
         </div>
       )}
 
-      {overviewByDay.length > 0 && (
+      {!canEdit && overviewByDay.length > 0 && (
         <div className="schedule-overview-strip">
           {overviewByDay.map((section) => (
             <div key={section.day} className="schedule-overview-card">
@@ -1315,7 +1306,7 @@ function Schedule({ language = 'English', onNavigate }) {
                 <span>{section.items.length} {copy.classWord(section.items.length)}</span>
               </div>
               <div className="schedule-overview-body">
-                {section.items.slice(0, 4).map((item) => {
+                {section.items.map((item) => {
                   const overviewStyle = getScheduleCardStyle(item);
 
                   return canEdit ? (
@@ -1340,7 +1331,6 @@ function Schedule({ language = 'English', onNavigate }) {
                     </div>
                   );
                 })}
-                {section.items.length > 4 && <div className="schedule-overview-more">{copy.more(section.items.length - 4)}</div>}
               </div>
             </div>
           ))}
@@ -1468,7 +1458,7 @@ function Schedule({ language = 'English', onNavigate }) {
           compact
           className="schedule-empty-state"
         />
-      ) : (
+      ) : !canEdit ? null : (
         <div className="schedule-grid">
           <div className="schedule-grid-board" style={{ gridTemplateColumns: '76px repeat(6, minmax(122px, 1fr))', gridTemplateRows: `52px repeat(${timeSlots.length}, 56px)` }}>
             <div className="schedule-board-corner"></div>
@@ -1484,6 +1474,20 @@ function Schedule({ language = 'English', onNavigate }) {
                   ...(block.type === 'occupied' ? getScheduleCardStyle(block.entry) : {})
                 }}
                 onClick={() => handleBlockClick(block)}
+                {...(canEdit ? {
+                  role: 'button',
+                  tabIndex: 0,
+                  'aria-label': block.type === 'occupied'
+                    ? `${block.entry.subject}, ${getDayLabel(block.day, language)} ${block.startSlot}`
+                    : `${copy.addClassTitle}: ${getDayLabel(block.day, language)} ${block.startSlot}`,
+                  onKeyDown: (event) => {
+                    if (event.target !== event.currentTarget) return;
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      handleBlockClick(block);
+                    }
+                  }
+                } : {})}
                 draggable={canEdit && !batchSelectMode && block.type === 'occupied'}
                 onDragStart={block.type === 'occupied' && !batchSelectMode ? handleDragStart(block) : undefined}
                 onDragEnd={block.type === 'occupied' && !batchSelectMode ? handleDragEnd : undefined}
@@ -1493,7 +1497,7 @@ function Schedule({ language = 'English', onNavigate }) {
               >
                 {block.type === 'occupied' ? (
                   <div className="class-info">
-                    <div className="class-subject">{normalizeCourseId(block.entry.course_id)
+                    <div className="class-subject">{!canEdit && normalizeCourseId(block.entry.course_id)
                       ? <CourseLink className="schedule-course-link" courseId={block.entry.course_id} onNavigate={onNavigate}>{block.entry.subject}</CourseLink>
                       : block.entry.subject}</div>
                     <div className="class-room-chip">{block.entry.room || copy.roomTbd}</div>

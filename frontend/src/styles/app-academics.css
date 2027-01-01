@@ -2067,3 +2067,40 @@ button.schedule-mobile-strip {
 .user-inactive-tag {
   margin-left: 0.5rem;
 }
+
+/* Minimal timetable: "+ Add class" appears only on the cell you point at or focus. */
+.schedule-cell.empty.editable .empty-slot span {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.schedule-cell.empty.editable:hover .empty-slot span,
+.schedule-cell.empty.editable:focus-visible .empty-slot span,
+.schedule-cell.empty.editable.drop-target .empty-slot span {
+  opacity: 1;
+}
+
+.schedule-cell.editable:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.schedule-student-filter {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 1rem;
+}
+
+.schedule-student-filter .schedule-group-field {
+  width: min(100%, 320px);
+}
+
+@media (max-width: 768px) {
+  .schedule-student-filter {
+    justify-content: stretch;
+  }
+
+  .schedule-student-filter .schedule-group-field {
+    width: 100%;
+  }
+}
