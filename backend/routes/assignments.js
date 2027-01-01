@@ -5,6 +5,7 @@ const { auth, isTeacherOrAdmin } = require('../middleware/auth');
 const { logSystemAudit } = require('../utils/platformOps');
 const { createAssignment, listAssignments } = require('../services/assignmentService');
 const { getServiceErrorStatus } = require('../services/serviceError');
+const { notifyNewAssignment } = require('../services/notificationService');
 
 const respondWithServiceError = (res, error, label) => {
   const status = getServiceErrorStatus(error);
@@ -47,6 +48,7 @@ router.post('/', auth, isTeacherOrAdmin, async (req, res) => {
       requestId: req.requestId
     });
 
+    await notifyNewAssignment(result.assignment);
     res.status(201).json({ assignment: result.assignment });
   } catch (error) {
     respondWithServiceError(res, error, 'Create assignment error:');

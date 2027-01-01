@@ -5,6 +5,7 @@ const rateLimit = require('express-rate-limit');
 const db = require('../config/database');
 const { auth, isAdmin } = require('../middleware/auth');
 const { runQueuedJobs } = require('../utils/platformOps');
+const { ensureDeadlineReminders } = require('../services/notificationService');
 const {
   getDeanOfficeReport,
   getFacultyOverviewReport,
@@ -150,6 +151,7 @@ router.post('/jobs/run', auth, isAdmin, async (req, res) => {
 
 router.get('/notifications/me', auth, async (req, res) => {
   try {
+    await ensureDeadlineReminders(req.user);
     const result = await getNotifications(req.user.id);
     res.json(result);
   } catch (error) {

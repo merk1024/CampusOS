@@ -1830,3 +1830,48 @@ test('teacher cancels one date and only that class\'s students are notified', as
   assert.equal((await inbox(outsider.token)).filter((row) => row.source_id === `entry:${entry.id}`).length, 0);
   await request(`/api/schedule/${entry.id}`, { method: 'PUT', headers: authHeaders(teacher.token), body: JSON.stringify(full) });
 });
+
+test('new assignment and 24-hour deadline reach enrolled students once', async () => {
+  const student = await login('240141052', process.env.SEED_STUDENT_PASSWORD);
+  const studentRow = await db.get("SELECT id FROM users WHERE student_id = '240141052'");
+  const course = await db.get(
+    `SELECT c.id, u.email FROM courses c JOIN users u ON u.id = c.teacher_id
+     JOIN course_enrollments ce ON ce.course_id = c.id AND ce.student_id = ? LIMIT 1`,
+    [studentRow.id]
+  );
+  const outsiderRow = await db.get(
+    `SELECT student_id FROM users WHERE role = 'student' AND student_id IS NOT NULL
+       AND id NOT IN (SELECT student_id FROM course_enrollments WHERE course_id = ?) LIMIT 1`,
+    [course.id]
+  );
+  const outsider = await login(outsiderRow.student_id, process.env.SEED_STUDENT_PASSWORD);
+  const teacher = await login(course.email, process.env.SEED_TEACHER_PASSWORD);
+  const inbox = async (token) => (await request('/api/ops/notifications/me', { headers: authHeaders(token) })).body.notifications;
+  const create = async (title, hours) => (await request('/api/assignments', {
+    method: 'POST',
+    headers: authHeaders(teacher.token),
+    body: JSON.stringify({ title, courseId: course.id, dueDate: new Date(Date.now() + hours * 3600000).toISOString(), maxGrade: 10 })
+  })).body.assignment;
+
+  const soon = await create('Notification lab', 30);
+  const later = await create('Later lab', 30);
+  let rows = await inbox(student.token);
+  const created = rows.filter((row) => row.source_id === `new:${soon.id}`);
+  assert.equal(created.length, 1);
+  assert.equal(created[0].source_type, 'assignment');
+  assert.equal(created[0].metadata.kind, 'assignment-new');
+  assert.equal(created[0].metadata.link, 'assignments');
+  assert.equal((await inbox(outsider.token)).filter((row) => row.source_id === `new:${soon.id}`).length, 0);
+  assert.equal(rows.filter((row) => row.source_id === `due:${soon.id}`).length, 0);
+
+  await db.run('UPDATE assignments SET due_date = ? WHERE id = ?', [new Date(Date.now() + 5 * 3600000).toISOString(), soon.id]);
+  rows = await inbox(student.token);
+  assert.equal(rows.filter((row) => row.source_id === `due:${soon.id}`).length, 1);
+  assert.equal(rows.find((row) => row.source_id === `due:${soon.id}`).metadata.kind, 'assignment-due');
+  assert.equal(rows.filter((row) => row.source_id === `due:${later.id}`).length, 0);
+
+  await request('/api/ops/notifications/me/read-all', { method: 'PATCH', headers: authHeaders(student.token) });
+  rows = (await inbox(student.token)).filter((row) => row.source_id === `due:${soon.id}`);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].is_read, true);
+});
